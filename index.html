@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172b4d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="English Journey">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<title>My English Journey</title>
+<style>
+:root{--navy:#172b4d;--blue:#4263eb;--ink:#202938;--muted:#687386;--line:#e4e9f1;--bg:#f4f7fb;--card:#fff;--green:#16845b;--amber:#a56816;--red:#b63a3a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:linear-gradient(135deg,#172b4d,#314f83);color:#fff;padding:20px max(16px,calc((100vw - 1080px)/2))}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:850;font-size:20px}.tag{font-size:12px;color:#d8e2f4}
+main{max-width:1080px;margin:20px auto;padding:0 16px 90px}
+.hero{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;margin:8px 0 18px}.eyebrow{color:var(--blue);font-size:11px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
+h1{font-size:27px;line-height:1.2;margin:5px 0}.hero p{margin:6px 0 0;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 5px 20px #1b315008;margin-bottom:14px}
+.card h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:12px}.tiny{font-size:11px}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{border:0;border-radius:11px;padding:10px 14px;font-weight:800;background:var(--blue);color:#fff;cursor:pointer;font:inherit;font-weight:800}
+.btn.secondary{background:#edf1ff;color:#2947b8}.btn.ghost{background:#f1f4f8;color:#465267}.btn.green{background:#eaf6f0;color:#14704c}.btn.warn{background:#fff5e9;color:#975810}.btn:disabled{opacity:.45;cursor:not-allowed}
+.select,.field,textarea{padding:10px 12px;border:1px solid #dce2eb;border-radius:11px;background:#fff;color:var(--ink);font:inherit}
+.field,textarea{width:100%;margin:6px 0 10px}.field:focus,textarea:focus,.select:focus{outline:2px solid #cbd5ff;border-color:var(--blue)}
+textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:auto;padding:4px 0 14px}
+.tab{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:11px;padding:9px 13px;color:#475569;font-weight:750;cursor:pointer}
+.tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.layout{display:grid;grid-template-columns:1.35fr .85fr;gap:15px}.pattern{font-size:clamp(25px,4vw,35px);font-weight:900;letter-spacing:-.8px;line-height:1.2;margin:13px 0 5px;color:var(--navy)}
+.translation{color:var(--muted)}.example{padding:12px 13px;border:1px solid var(--line);border-radius:12px;margin:8px 0}
+.example strong{display:block;font-size:16px}.example small{display:block;color:var(--muted);margin-top:2px}
+.step{display:flex;align-items:center;gap:8px;margin:13px 0}.step span{width:27px;height:27px;border-radius:50%;background:#eaf0ff;color:#3154c8;display:grid;place-items:center;font-weight:850;font-size:12px}
+.pill{border:1px solid #d9e0ed;background:#fff;border-radius:99px;padding:6px 10px;font-weight:750;color:#334155;font-size:12px}
+.progress{height:8px;border-radius:10px;background:#edf0f5;overflow:hidden}.progress i{display:block;height:100%;background:var(--green);width:0}
+.stat{font-size:27px;font-weight:900;color:var(--navy)}.quote{background:#f5f7fc;border-radius:13px;padding:14px;font-size:18px;font-weight:850;color:var(--navy);margin:10px 0;overflow-wrap:anywhere}
+.feedback{border-radius:12px;padding:12px;background:#f1f7f4;margin-top:10px}.notice{border-radius:13px;padding:13px 14px;background:#eef3ff;color:#304777;margin:10px 0}.warning{background:#fff6e9;color:#815318}
+.hidden{display:none!important}.listday{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:13px;margin:8px 0;background:#fff}
+.daybadge{min-width:54px;height:48px;border-radius:12px;display:grid;place-items:center;background:#eef2ff;color:#304eb8;font-weight:900}
+.listday.selected{border-color:#879cf3;background:#f8f9ff}.listday .grow{flex:1;min-width:0}.listday b{display:block}.listday small{color:var(--muted)}
+.drop{border:1.5px dashed #b9c4d5;border-radius:14px;padding:15px;background:#fbfcff}
+.footer-note{font-size:12px;color:var(--muted);line-height:1.6}
+.navbottom{display:none}
+@media(max-width:760px){main{margin:13px auto}.layout{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.card{padding:15px}.navbottom{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);justify-content:space-around;padding:8px 3px calc(8px + env(safe-area-inset-bottom));z-index:5}.navbottom button{border:0;background:none;color:#64748b;font-size:11px;font-weight:750;padding:7px}.navbottom button.active{color:var(--blue)}}
+
+#installHelp:not(.hidden){display:flex!important}
+@media(max-width:520px){header .top{align-items:center}}
+</style>
+</head>
+<body>
+
+<div id="installHelp" class="hidden" style="position:fixed;inset:0;background:#10213bcc;z-index:99;align-items:center;justify-content:center;padding:18px">
+ <div class="card" style="max-width:440px;width:100%;margin:0">
+  <div class="between"><h2>휴대전화에 앱처럼 설치하기</h2><button class="btn ghost" id="closeInstallHelp">닫기</button></div>
+  <div class="example"><b>삼성 갤럭시 · Chrome</b><small>앱 주소를 Chrome으로 열고 오른쪽 위 ⋮ 메뉴에서 '앱 설치' 또는 '홈 화면에 추가'를 선택하세요.</small></div>
+  <div class="example"><b>아이폰 · Safari</b><small>앱 주소를 Safari로 열고 공유 버튼 → '홈 화면에 추가' → '웹 앱으로 열기'를 선택한 뒤 추가하세요.</small></div>
+  <p class="footer-note">설치 기능은 앱이 HTTPS 주소로 배포되어 있어야 사용할 수 있습니다. HTML 파일을 직접 열면 홈 화면 설치가 지원되지 않을 수 있습니다.</p>
+ </div>
+</div>
+
+<header><div class="top"><div><div class="brand">✦ My English Journey</div><div class="tag">하루 10분, 영어를 내 언어로</div></div><div class="row"><span class="tag">LOCAL FIRST · V0.6</span><button class="btn ghost" id="installHelpBtn" style="padding:7px 10px;font-size:12px">휴대폰에 설치</button></div></div></header>
+<main>
+ <div class="hero">
+  <div><div class="eyebrow">YOUR DAILY ENGLISH</div><h1>오늘도 한 문장을 내 것으로.</h1><p>배운 패턴을 쌓고, 실제 대화에서 사용할 수 있도록.</p></div>
+  <div class="row">
+   <label class="small muted" for="learner">학습자</label><select id="learner" class="select"><option value="CALEB">CALEB</option><option value="ESTHER">ESTHER</option></select>
+   <select id="mode" class="select" aria-label="학습 방식"><option value="mix">혼합 학습</option><option value="speak">말하기 먼저</option><option value="write">쓰기 먼저</option></select>
+  </div>
+ </div>
+ <div class="notice small">각자 휴대전화에서 사용하는 개인 학습 기록장입니다. <b>CALEB와 ESTHER의 진도와 문장 기록은 각 기기에 따로 저장</b>되며 자동 공유되지 않습니다. 매주 새 수업 자료는 같은 JSON 파일을 각 기기에 한 번씩 가져오면 됩니다.</div>
+ <div class="tabs">
+  <button class="tab active" data-page="today">오늘 학습</button>
+  <button class="tab" data-page="curriculum">DAY 커리큘럼</button>
+  <button class="tab" data-page="lesson">주간 수업 업데이트</button>
+  <button class="tab" data-page="history">학습 기록·백업</button>
+ </div>
+
+ <section id="today">
+  <div class="layout"><div>
+   <div class="card">
+    <div class="between"><span class="eyebrow" id="dayEyebrow">DAY 07 · WEEK 2</span><span class="pill" id="donePill">학습 중</span></div>
+    <div class="pattern" id="patternTitle">I'm into ~</div><div class="translation" id="patternMeaning">나는 ~을 좋아해 / ~에 푹 빠져 있어</div>
+    <div class="step"><span>1</span><b>패턴 익히기 · 예문 3개</b></div>
+    <div id="exampleList"></div>
+    <div class="row"><button class="btn secondary" id="listenExamples">🔊 예문 듣기</button><button class="btn ghost" id="goCurriculum">다른 DAY 선택</button></div>
+   </div>
+   <div class="card">
+    <div class="step"><span>2</span><b>나만의 문장 만들기 · 2개</b></div>
+    <p class="muted small">오늘의 패턴으로 실제 생활과 관심사를 표현해 보세요. 첫 번째 문장에만 힌트를 제공합니다.</p>
+    <label for="sentence1"><b>나만의 문장 1</b></label><input id="sentence1" class="field" placeholder="오늘의 패턴을 활용해 문장을 만들어 보세요.">
+    <div class="small muted" id="patternHint">힌트는 첫 번째 문제에만 제공됩니다.</div>
+    <label for="sentence2"><b>나만의 문장 2</b></label><input id="sentence2" class="field" placeholder="두 번째 문장은 힌트 없이 도전해 보세요.">
+    <button class="btn" id="saveSentences">내 문장 저장하기</button><div id="sentenceFeedback" class="feedback hidden"></div>
+   </div>
+   <div class="card">
+    <div class="step"><span>3</span><b>마스터 문장 선택</b></div><p class="muted small">오늘 완전히 입에 붙일 문장 하나를 선택하세요.</p>
+    <div id="masterChoices"><p class="muted small">먼저 나만의 문장을 저장해 주세요.</p></div>
+   </div>
+   <div class="card">
+    <div class="step"><span>4</span><b>말하기 반복 훈련</b></div>
+    <div class="quote" id="masterText">마스터 문장을 선택하면 여기에 표시됩니다.</div>
+    <div class="row"><button class="btn secondary" id="speakBtn" disabled>🔊 문장 듣기</button><button class="btn ghost" id="recordBtn" disabled>🎙️ 따라 말하기</button></div>
+    <label class="small muted" for="voiceSelect" style="display:block;margin-top:12px">영어 음성 선택 · 미국식 영어 우선</label>
+    <select id="voiceSelect" class="select" style="width:100%;margin-top:5px"><option value="">영어 음성 찾는 중…</option></select>
+    <p class="small muted" id="speechStatus">음성은 기기와 브라우저에 따라 다릅니다.</p>
+    <div id="heardWrap" class="hidden"><div class="small muted">인식된 문장</div><div id="heardText" class="quote"></div><div id="compareFeedback" class="feedback"></div></div>
+   </div>
+   <div class="card">
+    <div class="step"><span>5</span><b>마스터 문장 공유 및 완료</b></div>
+    <p class="muted small">마스터 문장을 복사해 단체 채팅방에 공유하세요.</p>
+    <div class="quote" id="shareText">마스터 문장이 여기에 표시됩니다.</div>
+    <div class="row"><button class="btn secondary" id="copyBtn" disabled>문장 복사하기</button><button class="btn green" id="completeBtn" disabled>오늘 학습 완료</button></div>
+    <span id="copyStatus" class="small muted"></span>
+   </div>
+  </div>
+  <aside>
+   <div class="card"><h2 id="personalTitle">CALEB의 학습 현황</h2><div class="stat" id="progressNum">0%</div><div class="progress"><i id="progressBar"></i></div><p class="small muted" id="progressLabel">오늘의 문장을 만들어 보세요.</p><div class="row" style="margin-top:12px"><span class="pill" id="completedDays">완료 0 DAY</span><span class="pill" id="totalDays">등록 5 DAY</span></div></div>
+   <div class="card"><h2>이번 주 패턴</h2><div id="weekList"></div></div>
+   <div class="card"><h2>학습 원칙</h2><p class="small">① 예문 3개 소리 내어 읽기<br>② 나만의 문장 2개 만들기<br>③ 그중 1개를 골라 입에 붙이기<br>④ 단체 채팅방에 공유하기</p><p class="footer-note">완벽한 문장보다 실제로 말할 수 있는 문장을 만드는 것이 목표입니다.</p></div>
+  </aside></div>
+ </section>
+
+ <section id="curriculum" class="hidden">
+  <div class="card"><div class="between"><div><h2>누적 DAY 커리큘럼</h2><p class="small muted">매주 5개 패턴씩 DAY 번호를 이어서 누적합니다.</p></div><span class="pill" id="curriculumCount">5개 패턴</span></div><div id="curriculumList"></div></div>
+ </section>
+
+ <section id="lesson" class="hidden">
+  <div class="card">
+   <h2>① 매주 영어 수업 녹취록 가져오기</h2>
+   <div class="notice"><b>운영 흐름</b><br>수업 녹취록을 이 ChatGPT 대화에 올려주시면 제가 문법·패턴·예문·개인별 피드백을 정리하고, 앱에 가져올 수 있는 학습 데이터(JSON)를 만들어 드립니다. 그 JSON 파일을 이 기기의 앱에 가져오면 새로운 5개 DAY가 자동으로 추가됩니다. 두 분이 같은 커리큘럼을 유지하려면 각 기기에서 한 번씩 가져오세요.</div>
+   <div class="drop"><label for="transcriptFile"><b>녹취 파일 선택</b></label><p class="small muted">텍스트 파일(.txt, .md, .srt, .vtt) 지원. 다른 형식은 내용을 복사해 아래에 붙여 넣어 주세요.</p><input id="transcriptFile" type="file" accept=".txt,.md,.srt,.vtt,text/plain"></div>
+   <label for="transcriptText"><b>수업 녹취록</b></label><textarea id="transcriptText" placeholder="녹취록을 붙여 넣거나 위에서 텍스트 파일을 선택하세요."></textarea>
+   <div class="row"><button class="btn secondary" id="copyAnalysisPrompt">분석 요청문 + 녹취록 복사</button><button class="btn ghost" id="clearTranscript">입력 지우기</button></div>
+   <p class="footer-note">복사한 내용을 ChatGPT 대화창에 붙여 넣어도 되고, 가장 간단하게는 녹취 파일을 이 대화에 직접 첨부해 주셔도 됩니다. 앱 안에서 녹취를 AI가 자동 분석하는 기능은 아직 연결되어 있지 않습니다.</p>
+  </div>
+  <div class="card">
+   <h2>② ChatGPT가 만든 주간 학습 데이터 가져오기</h2>
+   <div class="notice"><b>필요한 결과</b><br>주간 요약 + 새 패턴 5개 + 각 패턴의 예문 3개 + 실전 연습 + CALEB/ESTHER 개인별 피드백을 포함한 JSON 파일입니다.</div>
+   <label for="jsonFile"><b>JSON 파일 불러오기</b></label><input id="jsonFile" class="field" type="file" accept=".json,application/json">
+   <label for="jsonText"><b>또는 JSON 내용 붙여 넣기</b></label><textarea id="jsonText" placeholder='ChatGPT가 만들어 준 JSON 전체를 여기에 붙여 넣으세요.'></textarea>
+   <div class="row"><button class="btn" id="importPack">새 주간 학습 내용 앱에 추가</button><button class="btn ghost" id="downloadTemplate">JSON 예시 양식 보기</button></div>
+   <div id="importFeedback" class="feedback hidden"></div>
+  </div>
+  <div class="card">
+   <h2>③ 최근 수업 요약</h2><div id="lessonHistory" class="muted small">아직 가져온 수업 자료가 없습니다.</div>
+  </div>
+ </section>
+
+ <section id="history" class="hidden">
+  <div class="card">
+   <h2>개인별 학습 기록</h2><div class="row"><div><div class="stat" id="totalDone">0</div><div class="small muted">완료한 DAY</div></div><div style="margin-left:20px"><div class="stat" id="historyLearner">CALEB</div><div class="small muted">현재 학습자</div></div></div>
+   <div id="historyList" style="margin-top:15px" class="muted">아직 저장된 기록이 없습니다.</div>
+  </div>
+  <div class="card">
+   <h2>학습 데이터 백업 및 복원</h2>
+   <p class="small muted">학습 기록은 현재 기기의 브라우저에만 저장됩니다. 기기 변경이나 브라우저 초기화에 대비해 주기적으로 백업 파일을 내려받아 보관하세요.</p>
+   <div class="row"><button class="btn secondary" id="exportBackup">전체 백업 다운로드</button><label class="btn ghost" for="backupFile" style="cursor:pointer">백업 파일 복원</label><input id="backupFile" type="file" accept=".json,application/json" class="hidden"></div>
+   <div id="backupFeedback" class="feedback hidden"></div>
+  </div>
+  <div class="card">
+   <h2>앱 사용 및 데이터 안내</h2>
+   <p class="small">• 학습자는 <b>CALEB</b>와 <b>ESTHER</b>로 구분됩니다.<br>• 두 사람의 문장과 DAY 완료 기록은 각각 저장됩니다.<br>• 공통 커리큘럼은 두 사람에게 함께 적용됩니다.<br>• AI 문장 교정과 실제 회화 연습은 ChatGPT 대화에서 진행합니다. 수업 분석 결과는 JSON으로 앱에 가져옵니다.<br>• 학습 기록은 현재 기기에만 저장되며, 다른 기기와 자동 동기화되지 않습니다.</p>
+   <p class="footer-note">향후 서버와 AI API를 연결하면 녹취 업로드부터 수업 분석, 개인별 과제 생성, 기기 간 동기화까지 자동화할 수 있습니다.</p>
+  </div>
+ </section>
+</main>
+<nav class="navbottom"><button data-page="today" class="active">오늘</button><button data-page="curriculum">DAY</button><button data-page="lesson">수업</button><button data-page="history">기록</button></nav>
+<script>
+const $=id=>document.getElementById(id);
+const STORE='my_english_journey_v06';
+const seed=[
+ {day:6,week:2,pattern:"I'm tired of ~",meaning:"~에 질렸어 / ~가 지긋지긋해",hint:"I'm tired of + 명사 또는 동사-ing",examples:[["I'm tired of fast food.","패스트푸드에 질렸어요."],["I'm tired of walking.","걷는 것에 질렸어요."],["I'm tired of working overtime.","야근하는 것에 질렸어요."]],notes:["tired of 뒤에는 명사 또는 동명사(-ing)가 옵니다."],practice:["요즘 무엇이 지겨운지 말해 보세요.","반복해서 하는 일 중 지친 것을 표현해 보세요."]},
+ {day:7,week:2,pattern:"I'm into ~",meaning:"나는 ~을 좋아해 / ~에 푹 빠져 있어",hint:"I'm into + 명사 또는 동사-ing",examples:[["I'm into movies.","나는 영화에 빠져 있어요."],["I'm into shopping.","나는 쇼핑을 좋아해요."],["I'm into my new job.","나는 새 일에 푹 빠져 있어요."]],notes:["into 뒤에는 명사 또는 동명사가 옵니다.","I'm into는 단순한 관심보다 꽤 좋아하거나 빠져 있는 느낌입니다."],practice:["요즘 새롭게 관심을 갖게 된 것을 말해 보세요.","배우고 있는 분야를 표현해 보세요."]},
+ {day:8,week:2,pattern:"I'm okay with ~",meaning:"나는 ~도 괜찮아 / ~에 동의해",hint:"I'm okay with + 명사 또는 동사-ing",examples:[["I'm okay with anything.","저는 뭐든 괜찮아요."],["I'm okay with walking.","저는 걸어가도 괜찮아요."],["I'm okay with the schedule.","저는 그 일정이 괜찮아요."]],notes:["okay with는 어떤 선택이나 상황을 받아들일 수 있다는 뜻입니다."],practice:["다른 사람이 제안한 일정에 괜찮다고 답해 보세요.","식사나 이동 방법에 대해 괜찮다고 말해 보세요."]},
+ {day:9,week:2,pattern:"I'm happy with ~",meaning:"~에 만족해 / ~가 마음에 들어",hint:"I'm happy with + 명사",examples:[["I'm happy with my new phone.","새 휴대전화가 마음에 들어요."],["I'm happy with this room.","이 방이 마음에 들어요."],["I'm happy with the results.","결과에 만족해요."]],notes:["happy with는 어떤 결과나 상태에 만족한다는 뜻입니다."],practice:["최근 구입한 물건이나 결과에 만족하는지 말해 보세요.","현재 생활이나 환경 중 마음에 드는 것을 말해 보세요."]},
+ {day:10,week:2,pattern:"I'm busy with ~",meaning:"~하느라 바빠",hint:"I'm busy with + 명사 / I'm busy + 동사-ing",examples:[["I'm busy with housework.","집안일로 바빠요."],["I'm busy with packing.","짐 싸느라 바빠요."],["I'm busy with this report.","이 보고서 때문에 바빠요."]],notes:["busy with 뒤에는 명사가 옵니다. 동작을 말할 때는 I'm busy doing something처럼 표현할 수 있습니다."],practice:["요즘 바쁜 이유를 말해 보세요.","이번 주 처리해야 할 일을 표현해 보세요."]}
+];
+function freshData(){
+ return {
+  version:6,
+  curriculum:seed,
+  lessonPacks:[],
+  learners:{
+   CALEB:{progress:{
+    6:{s1:"I'm tired of waiting.",s2:"I'm tired of traffic jams.",master:"I'm tired of traffic jams.",completed:true,completedAt:"2026-12-22"},
+    7:{s1:"I'm into learning about AI agents.",s2:"",master:"I'm into learning about AI agents.",completed:false}
+   }},
+   ESTHER:{progress:{}}
+  },
+  activeDay:{CALEB:7,ESTHER:6}
+ };
+}
+let db;
+function safeParse(s,fallback){try{return JSON.parse(s)||fallback}catch(e){return fallback}}
+function migrateOld(){
+ const d=freshData();
+ for(const [oldName,newName] of [["남편","CALEB"],["아내","ESTHER"]]){
+  const old=safeParse(localStorage.getItem("mej_"+oldName),"");
+  if(old){
+   const p=d.learners[newName].progress[7]||{};
+   d.learners[newName].progress[7]={...p,...old};
+  }
+  const done=safeParse(localStorage.getItem("mej_done_"+oldName),[]);
+  done.forEach(x=>{
+   const m=String(x.day||"").match(/(\d+)/);if(!m)return;
+   const n=Number(m[1]);d.learners[newName].progress[n]={...(d.learners[newName].progress[n]||{}),master:x.text||"",completed:true};
+  });
+ }
+ return d;
+}
+function normalizeData(source){
+ const d=source||freshData();
+ d.version=6;
+ if(!Array.isArray(d.curriculum)||!d.curriculum.length)d.curriculum=seed;
+ if(!Array.isArray(d.lessonPacks))d.lessonPacks=[];
+ if(!d.learners)d.learners={};
+ const oldEsther=d.learners.Miyong||{};
+ const currentEsther=d.learners.ESTHER||{};
+ d.learners.ESTHER={
+  progress:{...(oldEsther.progress||{}),...(currentEsther.progress||{})},
+  corrections:[...(oldEsther.corrections||[]),...(currentEsther.corrections||[])],
+  chatHistory:[...(oldEsther.chatHistory||[]),...(currentEsther.chatHistory||[])]
+ };
+ delete d.learners.Miyong;
+ if(!d.learners.CALEB)d.learners.CALEB={progress:{},corrections:[],chatHistory:[]};
+ ["CALEB","ESTHER"].forEach(n=>{
+  if(!d.learners[n].progress)d.learners[n].progress={};
+  if(!Array.isArray(d.learners[n].corrections))d.learners[n].corrections=[];
+  if(!Array.isArray(d.learners[n].chatHistory))d.learners[n].chatHistory=[];
+ });
+ if(!d.activeDay)d.activeDay={};
+ if(d.activeDay.Miyong!==undefined && d.activeDay.ESTHER===undefined)d.activeDay.ESTHER=d.activeDay.Miyong;
+ delete d.activeDay.Miyong;
+ if(!d.activeDay.CALEB)d.activeDay.CALEB=7;
+ if(!d.activeDay.ESTHER)d.activeDay.ESTHER=6;
+ return d;
+}
+function loadDB(){
+ const saved6=safeParse(localStorage.getItem(STORE),null);
+ const saved4=safeParse(localStorage.getItem("my_english_journey_v04"),null);
+ const saved3=safeParse(localStorage.getItem("my_english_journey_v03"),null);
+ const source=saved6||saved4||saved3;
+ db=source?normalizeData(source):normalizeData(migrateOld());
+ saveDB();
+}
+function saveDB(){localStorage.setItem(STORE,JSON.stringify(db))}
+function learner(){return $("learner").value}
+function currentProgress(day){
+ const person=db.learners[learner()];
+ if(!person.progress[day])person.progress[day]={s1:"",s2:"",master:"",completed:false};
+ return person.progress[day];
+}
+function findDay(n){return db.curriculum.find(x=>x.day===n)}
+function nextDayFor(name){
+ const p=db.learners[name].progress;
+ const sorted=db.curriculum.slice().sort((a,b)=>a.day-b.day);
+ const first=sorted.find(x=>!p[x.day]?.completed);
+ return first?first.day:sorted[sorted.length-1]?.day||6;
+}
+function activeDay(){let n=Number(db.activeDay[learner()]||nextDayFor(learner()));if(!findDay(n))n=nextDayFor(learner());return n}
+function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function setPage(page){
+ document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+ ["today","curriculum","lesson","history"].forEach(p=>$(p).classList.toggle("hidden",p!==page));
+ if(page==="curriculum")renderCurriculum();
+ if(page==="lesson")renderLessonHistory();
+ if(page==="history")renderHistory();
+}
+document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
+$("goCurriculum").onclick=()=>setPage("curriculum");
+$("learner").onchange=()=>{renderToday();renderSide();renderHistory();renderLessonHistory()};
+$("mode").onchange=()=>localStorage.setItem("mej_mode",$("mode").value);
+
+function renderToday(){
+ const day=activeDay(),item=findDay(day),p=currentProgress(day);
+ if(!item)return;
+ $("dayEyebrow").textContent=`DAY ${day} · WEEK ${Math.ceil(day/5)}`;
+ $("patternTitle").textContent=item.pattern;$("patternMeaning").textContent=item.meaning;
+ $("patternHint").textContent="힌트: "+(item.hint||"첫 번째 문장에만 패턴 힌트를 참고하세요.");
+ $("exampleList").innerHTML=(item.examples||[]).map(e=>`<div class="example"><strong>${escapeHtml(e[0]||e.en||"")}</strong><small>${escapeHtml(e[1]||e.ko||"")}</small></div>`).join("");
+ $("sentence1").value=p.s1||"";$("sentence2").value=p.s2||"";
+ $("sentenceFeedback").classList.add("hidden");$("heardWrap").classList.add("hidden");
+ $("donePill").textContent=p.completed?"학습 완료":"학습 중";
+ $("masterText").textContent=p.master||"마스터 문장을 선택하면 여기에 표시됩니다.";
+ $("shareText").textContent=p.master||"마스터 문장이 여기에 표시됩니다.";
+ $("speakBtn").disabled=$("recordBtn").disabled=$("copyBtn").disabled=$("completeBtn").disabled=!p.master;
+ const choices=$("masterChoices");choices.innerHTML="";
+ [p.s1,p.s2].filter(Boolean).forEach(s=>{
+  const b=document.createElement("button");b.className="btn "+(p.master===s?"":"secondary");b.style.margin="4px";b.textContent=(p.master===s?"✓ 선택됨 · ":"선택 · ")+s;
+  b.onclick=()=>{p.master=s;saveDB();renderToday();renderSide()};choices.appendChild(b);
+ });
+ if(!choices.children.length)choices.innerHTML='<p class="muted small">먼저 나만의 문장을 저장해 주세요.</p>';
+ const count=(p.s1?1:0)+(p.s2?1:0)+(p.master?1:0)+(p.completed?1:0),pct=Math.round(count/4*100);
+ $("progressNum").textContent=pct+"%";$("progressBar").style.width=pct+"%";
+ $("progressLabel").textContent=p.completed?"오늘 학습을 완료했습니다!":p.master?"마스터 문장을 연습하고 공유해 보세요.":"나만의 문장을 만들고 마스터 문장을 선택해 보세요.";
+ $("personalTitle").textContent=learner()+"의 학습 현황";
+}
+function renderSide(){
+ const all=db.curriculum.slice().sort((a,b)=>a.day-b.day),prog=db.learners[learner()].progress;
+ const done=all.filter(x=>prog[x.day]?.completed).length;
+ $("completedDays").textContent=`완료 ${done} DAY`;$("totalDays").textContent=`등록 ${all.length} DAY`;
+ const week=Math.ceil(activeDay()/5),items=all.filter(x=>Math.ceil(x.day/5)===week);
+ $("weekList").innerHTML=items.length?items.map(x=>`<div class="example"><b>DAY ${x.day} · ${escapeHtml(x.pattern)}</b><small>${escapeHtml(x.meaning)} ${prog[x.day]?.completed?"· 완료":""}</small></div>`).join(""):'<p class="small muted">이번 주 패턴이 없습니다.</p>';
+}
+function renderCurriculum(){
+ const all=db.curriculum.slice().sort((a,b)=>a.day-b.day),prog=db.learners[learner()].progress;
+ $("curriculumCount").textContent=`${all.length}개 패턴`;
+ $("curriculumList").innerHTML=all.map(x=>`<div class="listday ${x.day===activeDay()?"selected":""}"><div class="daybadge">DAY<br>${x.day}</div><div class="grow"><b>${escapeHtml(x.pattern)}</b><small>WEEK ${Math.ceil(x.day/5)} · ${escapeHtml(x.meaning)}</small></div><span class="pill">${prog[x.day]?.completed?"완료":x.day===activeDay()?"학습 중":"예정"}</span><button class="btn secondary" data-pick="${x.day}">학습</button></div>`).join("");
+ $("curriculumList").querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{db.activeDay[learner()]=Number(b.dataset.pick);saveDB();renderToday();renderSide();setPage("today")});
+}
+$("saveSentences").onclick=()=>{
+ const p=currentProgress(activeDay());p.s1=$("sentence1").value.trim();p.s2=$("sentence2").value.trim();
+ if(!p.s1&&!p.s2){$("sentenceFeedback").classList.remove("hidden");$("sentenceFeedback").textContent="먼저 영어 문장을 한 개 이상 입력해 주세요.";return}
+ saveDB();renderToday();renderSide();$("sentenceFeedback").classList.remove("hidden");$("sentenceFeedback").textContent="문장을 저장했습니다. 이제 오늘 마스터할 문장 하나를 선택하세요.";
+};
+$("completeBtn").onclick=()=>{
+ const finishedDay=activeDay(),p=currentProgress(finishedDay);if(!p.master)return;
+ p.completed=true;p.completedAt=new Date().toISOString();
+ const next=db.curriculum.slice().sort((a,b)=>a.day-b.day).find(x=>x.day>finishedDay&&!db.learners[learner()].progress[x.day]?.completed);
+ if(next)db.activeDay[learner()]=next.day;
+ saveDB();renderToday();renderSide();renderCurriculum();renderHistory();
+};
+let voices=[];
+function voiceScore(v){const n=(v.name||"").toLowerCase(),l=(v.lang||"").toLowerCase();if(!l.startsWith("en-us"))return -100;let s=20;if(/jenny|aria|ava|samantha|allison|susan|michelle|google us english/i.test(n))s+=30;if(/natural|neural|premium|enhanced/i.test(n))s+=14;if(/compact|e-speak|espeak|fred/i.test(n))s-=30;return s}
+function populateVoices(){
+ if(!("speechSynthesis"in window))return;voices=speechSynthesis.getVoices();const sel=$("voiceSelect"),old=sel.value;const en=voices.filter(v=>(v.lang||"").toLowerCase().startsWith("en")).sort((a,b)=>voiceScore(b)-voiceScore(a));
+ sel.innerHTML="";if(!en.length){sel.innerHTML='<option value="">사용 가능한 영어 음성 없음</option>';$("speechStatus").textContent="기기에 영어 음성이 없거나 브라우저가 목록을 제공하지 않습니다.";return}
+ en.forEach(v=>{let o=document.createElement("option");o.value=v.voiceURI;o.textContent=`${v.name} · ${v.lang}`;sel.appendChild(o)});
+ if(old&&en.some(v=>v.voiceURI===old))sel.value=old;else sel.value=(en.find(v=>(v.lang||"").toLowerCase().startsWith("en-us"))||en[0]).voiceURI;
+ $("speechStatus").textContent=`사용 가능한 영어 음성 ${en.length}개 · 기기에서 제공하는 음성입니다.`;
+}
+if("speechSynthesis"in window){populateVoices();speechSynthesis.onvoiceschanged=populateVoices}
+function speak(t){if(!("speechSynthesis"in window)){alert("이 브라우저는 음성 읽기를 지원하지 않습니다.");return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);let v=voices.find(x=>x.voiceURI===$("voiceSelect").value);if(v){u.voice=v;u.lang=v.lang||"en-US"}else u.lang="en-US";u.rate=.94;u.pitch=1.06;u.onstart=()=>$("speechStatus").textContent="선택한 음성으로 읽고 있습니다.";u.onerror=()=>$("speechStatus").textContent="재생에 문제가 있습니다. 다른 음성을 선택해 보세요.";speechSynthesis.speak(u)}
+$("listenExamples").onclick=()=>{const item=findDay(activeDay());speak((item.examples||[]).map(x=>x[0]||x.en).join(". "))};
+$("speakBtn").onclick=()=>speak(currentProgress(activeDay()).master);
+$("recordBtn").onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$("speechStatus").textContent="이 브라우저에서는 음성 인식이 지원되지 않습니다.";return}
+ let rec=new SR();rec.lang="en-US";rec.interimResults=false;rec.maxAlternatives=1;$("speechStatus").textContent="말씀해 주세요. 듣고 있습니다…";
+ rec.onresult=e=>{let heard=e.results[0][0].transcript,target=currentProgress(activeDay()).master;$("heardWrap").classList.remove("hidden");$("heardText").textContent=heard;let norm=x=>x.toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();$("compareFeedback").textContent=norm(heard)===norm(target)?"좋습니다! 문장이 정확하게 인식되었습니다.":`목표 문장과 비교해 다시 연습해 보세요. 목표: ${target}`;$("speechStatus").textContent="음성 인식이 완료되었습니다."};
+ rec.onerror=()=>$("speechStatus").textContent="음성 인식이 원활하지 않습니다. 마이크 권한을 확인해 주세요.";rec.start();
+};
+$("copyBtn").onclick=async()=>{try{await navigator.clipboard.writeText(currentProgress(activeDay()).master);$("copyStatus").textContent="복사했습니다!"}catch(e){$("copyStatus").textContent="문장을 길게 눌러 복사해 주세요."}};
+function renderHistory(){
+ const name=learner(),all=db.curriculum.slice().sort((a,b)=>a.day-b.day),p=db.learners[name].progress;
+ const hist=all.filter(x=>p[x.day]?.completed).reverse();$("totalDone").textContent=hist.length;$("historyLearner").textContent=name;
+ $("historyList").innerHTML=hist.length?hist.map(x=>`<div class="example"><b>DAY ${x.day} · ${escapeHtml(x.pattern)}</b><small>${escapeHtml(p[x.day].master||"")}${p[x.day].completedAt?" · "+new Date(p[x.day].completedAt).toLocaleDateString():""}</small></div>`).join(""):'아직 완료한 학습 기록이 없습니다.';
+}
+function renderLessonHistory(){
+ const box=$("lessonHistory");if(!db.lessonPacks.length){box.textContent="아직 가져온 수업 자료가 없습니다.";return}
+ box.innerHTML=db.lessonPacks.slice().reverse().map(x=>{
+  const personal=(x.learnerNotes||{})[learner()]||[];
+  const grammar=(x.grammarNotes||[]).map(n=>`<li>${escapeHtml(n)}</li>`).join("");
+  const personalHtml=personal.length?`<div class="small" style="margin-top:7px"><b>${escapeHtml(learner())} 개인 피드백</b><ul>${personal.map(n=>`<li>${escapeHtml(n)}</li>`).join("")}</ul></div>`:"";
+  return `<div class="example"><b>${escapeHtml(x.title||"주간 영어 수업")} · DAY ${x.startDay}–${x.endDay}</b><small>${escapeHtml(x.summary||"요약 없음")}</small>${grammar?`<div class="small" style="margin-top:7px"><b>핵심 문법</b><ul>${grammar}</ul></div>`:""}${personalHtml}</div>`;
+ }).join("");
+}
+$("transcriptFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{$("transcriptText").value=await f.text()}catch(err){alert("텍스트 파일을 읽지 못했습니다.")}};
+$("clearTranscript").onclick=()=>{$("transcriptText").value="";$("transcriptFile").value=""};
+$("copyAnalysisPrompt").onclick=async()=>{
+ const transcript=$("transcriptText").value.trim();if(!transcript){alert("먼저 녹취록을 붙여 넣거나 텍스트 파일을 선택해 주세요.");return}
+ const next=Math.max(0,...db.curriculum.map(x=>x.day))+1;
+ const prompt=`아래 영어 수업 녹취록을 분석해 My English Journey 앱에 가져올 주간 학습 JSON을 만들어 주세요.
+
+요구사항:
+- 정확히 새 패턴 5개를 추출하고 DAY ${next}부터 연속 번호를 부여하세요.
+- 수업에서 실제로 다룬 문법과 표현을 우선하세요. 녹취에 없는 내용을 배운 것처럼 만들지 마세요.
+- 각 패턴에 영어 패턴, 자연스러운 한국어 뜻, 첫 문제용 힌트, 영어/한국어 예문 3개, 문법·사용 메모, 실전 연습 질문 2개를 포함하세요.
+- 교사가 제시한 문장을 우선하고, 예문을 새로 만든 경우 일반적인 예문으로만 작성하며 수업에서 나온 것처럼 표시하지 마세요.
+- 녹취의 자동전사 오류가 의심되면 억지로 확정하지 말고 notes에 불확실성을 표시하세요.
+- CALEB와 ESTHER의 발화나 오류가 구분되면 각각의 학습 관찰과 연습 권장사항을 기록하세요. 구분할 수 없으면 추측하지 마세요.
+- 한국어 요약, 핵심 문법 설명, 다음 주 복습할 기존 패턴이 있으면 포함하세요.
+- 결과는 설명 문장 없이 아래 JSON 형식만 출력하세요. JSON은 유효해야 합니다.
+
+JSON 형식:
+{
+ "title":"주차 또는 수업 제목",
+ "summary":"한국어 수업 요약",
+ "grammarNotes":["핵심 설명"],
+ "reviewDays":[6,7],
+ "patterns":[
+  {"pattern":"I tend to ~","meaning":"나는 ~하는 경향이 있어","hint":"I tend to + 동사원형","examples":[{"en":"I tend to wake up early.","ko":"나는 일찍 일어나는 편이에요."},{"en":"...","ko":"..."},{"en":"...","ko":"..."}],"notes":["용법 설명"],"practice":["나만의 문장 만들기 질문 1","질문 2"]}
+ ],
+ "learnerNotes":{
+  "CALEB":["실제 발화에 근거한 피드백"],
+  "ESTHER":["실제 발화에 근거한 피드백"]
+ }
+}
+patterns 배열에는 정확히 5개를 넣고 day 번호는 넣지 않아도 됩니다. 앱이 DAY ${next}부터 순서대로 부여합니다.
+
+[수업 녹취록]
+${transcript}`;
+ try{await navigator.clipboard.writeText(prompt);alert("분석 요청문과 녹취록을 복사했습니다. ChatGPT 대화창에 붙여 넣어 주세요.")}catch(e){$("jsonText").value=prompt;alert("자동 복사가 안 되어 요청문 입력란에 넣었습니다.") }
+};
+$("jsonFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{$("jsonText").value=await f.text()}catch(err){alert("JSON 파일을 읽지 못했습니다.")}};
+function showImportMsg(msg,ok){$("importFeedback").classList.remove("hidden");$("importFeedback").textContent=msg;$("importFeedback").style.background=ok?"#eff8f2":"#fff3f0";$("importFeedback").style.color=ok?"#176b49":"#9c3730"}
+$("importPack").onclick=()=>{
+ let pack;try{pack=JSON.parse($("jsonText").value)}catch(e){showImportMsg("JSON 형식이 올바르지 않습니다. ChatGPT가 만든 JSON 전체를 다시 복사해 주세요.",false);return}
+ if(!pack||!Array.isArray(pack.patterns)||pack.patterns.length!==5){showImportMsg("patterns 항목에 새 패턴 5개가 정확히 들어 있어야 합니다.",false);return}
+ const importKey=JSON.stringify({title:pack.title||"",patterns:pack.patterns.map(x=>x.pattern||"")});
+ if(db.lessonPacks.some(x=>x.importKey===importKey)){
+  showImportMsg("이 주간 학습 자료는 이미 이 기기에 가져왔습니다. 중복 추가하지 않았습니다.",false);return;
+ }
+ const start=Math.max(0,...db.curriculum.map(x=>x.day))+1;
+ const normalized=[];
+ for(let i=0;i<5;i++){
+  const x=pack.patterns[i];const examples=x.examples||[];
+  if(!x.pattern||!x.meaning||examples.length<3){showImportMsg(`${i+1}번째 패턴에 pattern, meaning, 예문 3개가 필요합니다.`,false);return}
+  const ex=examples.slice(0,3).map(e=>Array.isArray(e)?e:[e.en||"",e.ko||""]);
+  if(ex.some(e=>!e[0])){showImportMsg(`${i+1}번째 패턴의 영어 예문을 확인해 주세요.`,false);return}
+  normalized.push({day:start+i,week:Math.ceil((start+i)/5),pattern:x.pattern,meaning:x.meaning,hint:x.hint||"",examples:ex,notes:x.notes||[],practice:x.practice||[]});
+ }
+ db.curriculum.push(...normalized);
+ const notes=pack.learnerNotes||{};
+ db.lessonPacks.push({title:pack.title||"주간 영어 수업",summary:pack.summary||"",grammarNotes:pack.grammarNotes||[],reviewDays:pack.reviewDays||[],learnerNotes:notes,importKey,startDay:start,endDay:start+4,addedAt:new Date().toISOString()});
+ saveDB();
+ $("jsonText").value="";$("jsonFile").value="";renderLessonHistory();renderCurriculum();renderSide();
+ showImportMsg(`가져오기가 완료되었습니다. DAY ${start}–${start+4}의 새 패턴 5개가 추가되었습니다. 기존 학습 기록은 유지되었습니다.`,true);
+};
+$("downloadTemplate").onclick=()=>{
+ const sample={title:"주간 영어 수업",summary:"수업 요약",grammarNotes:["핵심 문법 설명"],reviewDays:[6,7],patterns:Array.from({length:5},(_,i)=>({pattern:`Pattern ${i+1}`,meaning:"한국어 뜻",hint:"첫 문제용 힌트",examples:[{en:"Example sentence one.",ko:"예문 1의 뜻"},{en:"Example sentence two.",ko:"예문 2의 뜻"},{en:"Example sentence three.",ko:"예문 3의 뜻"}],notes:["사용 메모"],practice:["연습 질문 1","연습 질문 2"]})),learnerNotes:{CALEB:[],ESTHER:[]}};
+ downloadJSON(sample,"my_english_journey_weekly_pack_template.json");
+};
+function downloadJSON(obj,name){const blob=new Blob([JSON.stringify(obj,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+$("exportBackup").onclick=()=>downloadJSON(db,"my_english_journey_backup.json");
+$("backupFile").onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;try{const parsed=JSON.parse(await f.text());if(!parsed.learners||!parsed.curriculum)throw new Error("지원하지 않는 백업 형식입니다.");if(!confirm("현재 앱의 기록을 백업 파일의 내용으로 바꾸시겠습니까?"))return;db=normalizeData(parsed);saveDB();renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory();$("backupFeedback").classList.remove("hidden");$("backupFeedback").textContent="백업을 복원했습니다. 이전 버전의 아내 학습 기록도 ESTHER로 옮겼습니다."}catch(err){$("backupFeedback").classList.remove("hidden");$("backupFeedback").textContent="복원 실패: "+err.message}e.target.value="";
+};
+
+$("installHelpBtn").onclick=()=>$("installHelp").classList.remove("hidden");
+$("closeInstallHelp").onclick=()=>$("installHelp").classList.add("hidden");
+if("serviceWorker" in navigator && location.protocol!=="file:"){
+ window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(err=>console.warn("PWA 등록 실패",err)));
+}
+
+loadDB();
+const savedMode=localStorage.getItem("mej_mode");if(savedMode)$("mode").value=savedMode;
+renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory();
+</script>
+</body></html>
