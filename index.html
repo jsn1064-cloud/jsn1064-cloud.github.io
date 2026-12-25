@@ -212,13 +212,30 @@ const firebaseConfig={apiKey:"AIzaSyCLdK__2otw7i58w40opzhPq8oUcGD4wdU",authDomai
 let auth, cloud, signedLearner=null, cloudReady=false, cloudTimer=null, personalUnsub=null, sharedUnsub=null, applyingRemote=false;
 function setCloudStatus(msg){const el=$("cloudStatus");if(el)el.textContent=msg}
 function showAuthMessage(msg){const el=$("authMessage");el.style.display="block";el.textContent=msg}
-function personalPayload(name){const x=db.learners[name]||{progress:{},corrections:[],chatHistory:[]};return {learner:name,progress:x.progress||{},corrections:x.corrections||[],chatHistory:x.chatHistory||[],activeDay:db.activeDay[name]||nextDayFor(name)}}
-function sharedPayload(){return {curriculum:db.curriculum||seed,lessonPacks:db.lessonPacks||[]}}
+// Firestore는 배열 안에 배열을 직접 넣을 수 없으므로 저장 시 배열을 표식 객체로 감싸고,
+// 읽을 때 원래 배열로 복원합니다. 앱 내부 데이터 구조와 JSON 백업 형식은 그대로 유지됩니다.
+const ARRAY_MARKER="__mej_nested_array__";
+function encodeFirestore(value){
+ if(Array.isArray(value)) return value.map(item=>Array.isArray(item)?{[ARRAY_MARKER]:encodeFirestore(item)}:encodeFirestore(item));
+ if(value&&typeof value==="object"){const out={};for(const [k,v] of Object.entries(value))out[k]=encodeFirestore(v);return out}
+ return value;
+}
+function decodeFirestore(value){
+ if(Array.isArray(value)) return value.map(decodeFirestore);
+ if(value&&typeof value==="object"){
+  const keys=Object.keys(value);
+  if(keys.length===1&&keys[0]===ARRAY_MARKER&&Array.isArray(value[ARRAY_MARKER]))return decodeFirestore(value[ARRAY_MARKER]);
+  const out={};for(const [k,v] of Object.entries(value))out[k]=decodeFirestore(v);return out
+ }
+ return value;
+}
+function personalPayload(name){const x=db.learners[name]||{progress:{},corrections:[],chatHistory:[]};return encodeFirestore({learner:name,progress:x.progress||{},corrections:x.corrections||[],chatHistory:x.chatHistory||[],activeDay:db.activeDay[name]||nextDayFor(name)})}
+function sharedPayload(){return encodeFirestore({curriculum:db.curriculum||seed,lessonPacks:db.lessonPacks||[]})}
 function queueCloudSave(){if(!cloudReady||!signedLearner||applyingRemote)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(async()=>{try{setCloudStatus("동기화 중…");await Promise.all([cloud.collection("users").doc(auth.currentUser.uid).collection("private").doc("appData").set(personalPayload(signedLearner)),cloud.collection("shared").doc("curriculum").set(sharedPayload())]);setCloudStatus("클라우드 동기화 완료")}catch(e){console.error(e);setCloudStatus("동기화 오류 · 인터넷 확인")}},700)}
 function saveDB(){localStorage.setItem(STORE,JSON.stringify(db));queueCloudSave()}
 function renderAll(){renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory()}
-function applyPersonal(data){if(!data||!signedLearner)return;applyingRemote=true;db.learners[signedLearner]={progress:data.progress||{},corrections:data.corrections||[],chatHistory:data.chatHistory||[]};db.activeDay[signedLearner]=Number(data.activeDay||nextDayFor(signedLearner));localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
-function applyShared(data){if(!data)return;applyingRemote=true;if(Array.isArray(data.curriculum)&&data.curriculum.length)db.curriculum=data.curriculum;if(Array.isArray(data.lessonPacks))db.lessonPacks=data.lessonPacks;localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
+function applyPersonal(raw){if(!raw||!signedLearner)return;const data=decodeFirestore(raw);applyingRemote=true;db.learners[signedLearner]={progress:data.progress||{},corrections:data.corrections||[],chatHistory:data.chatHistory||[]};db.activeDay[signedLearner]=Number(data.activeDay||nextDayFor(signedLearner));localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
+function applyShared(raw){if(!raw)return;const data=decodeFirestore(raw);applyingRemote=true;if(Array.isArray(data.curriculum)&&data.curriculum.length)db.curriculum=data.curriculum;if(Array.isArray(data.lessonPacks))db.lessonPacks=data.lessonPacks;localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
 async function startCloudSession(user){
  const email=(user.email||"").toLowerCase();signedLearner=email==="jsn1064@gmail.com"?"CALEB":email==="gawaimy78@gmail.com"?"ESTHER":null;
  if(!signedLearner){await auth.signOut();showAuthMessage("등록된 학습자 이메일이 아닙니다.");return}
