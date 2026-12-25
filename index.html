@@ -214,18 +214,33 @@ function setCloudStatus(msg){const el=$("cloudStatus");if(el)el.textContent=msg}
 function showAuthMessage(msg){const el=$("authMessage");el.style.display="block";el.textContent=msg}
 // Firestore는 배열 안에 배열을 직접 넣을 수 없으므로 저장 시 배열을 표식 객체로 감싸고,
 // 읽을 때 원래 배열로 복원합니다. 앱 내부 데이터 구조와 JSON 백업 형식은 그대로 유지됩니다.
-const ARRAY_MARKER="__mej_nested_array__";
+const ARRAY_MARKER="__mej_array_container_v2__";
 function encodeFirestore(value){
- if(Array.isArray(value)) return value.map(item=>Array.isArray(item)?{[ARRAY_MARKER]:encodeFirestore(item)}:encodeFirestore(item));
- if(value&&typeof value==="object"){const out={};for(const [k,v] of Object.entries(value))out[k]=encodeFirestore(v);return out}
+ if(Array.isArray(value)){
+  const items={};
+  value.forEach((item,index)=>{items[String(index)]=encodeFirestore(item)});
+  return {[ARRAY_MARKER]:true,length:value.length,items};
+ }
+ if(value&&typeof value==="object"){
+  const out={};
+  for(const [key,item] of Object.entries(value)){
+   if(item!==undefined)out[key]=encodeFirestore(item);
+  }
+  return out;
+ }
  return value;
 }
 function decodeFirestore(value){
- if(Array.isArray(value)) return value.map(decodeFirestore);
+ if(Array.isArray(value))return value.map(decodeFirestore);
  if(value&&typeof value==="object"){
-  const keys=Object.keys(value);
-  if(keys.length===1&&keys[0]===ARRAY_MARKER&&Array.isArray(value[ARRAY_MARKER]))return decodeFirestore(value[ARRAY_MARKER]);
-  const out={};for(const [k,v] of Object.entries(value))out[k]=decodeFirestore(v);return out
+  if(value[ARRAY_MARKER]===true&&value.items&&typeof value.items==="object"){
+   const result=[];
+   for(let i=0;i<Number(value.length||0);i++)result.push(decodeFirestore(value.items[String(i)]));
+   return result;
+  }
+  const out={};
+  for(const [key,item] of Object.entries(value))out[key]=decodeFirestore(item);
+  return out;
  }
  return value;
 }
