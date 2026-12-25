@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-180.png">
-<title>My English Journey</title>
+<title>My English Journey · Cloud</title>
 <style>
 :root{--navy:#172b4d;--blue:#4263eb;--ink:#202938;--muted:#687386;--line:#e4e9f1;--bg:#f4f7fb;--card:#fff;--green:#16845b;--amber:#a56816;--red:#b63a3a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -51,6 +51,18 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
 </head>
 <body>
 
+<div id="authGate" style="position:fixed;inset:0;background:#10213beF;z-index:100;display:flex;align-items:center;justify-content:center;padding:18px">
+ <div class="card" style="max-width:430px;width:100%;margin:0">
+  <div class="brand" style="color:#172b4d">✦ My English Journey</div>
+  <h2 style="margin:10px 0 4px">개인 계정으로 로그인</h2>
+  <p class="small muted">CALEB 또는 ESTHER 계정으로 로그인하면 학습 기록이 이 계정에 안전하게 연결됩니다.</p>
+  <label for="authEmail"><b>이메일</b></label><input id="authEmail" class="field" type="email" autocomplete="username" placeholder="이메일 주소">
+  <label for="authPassword"><b>비밀번호</b></label><input id="authPassword" class="field" type="password" autocomplete="current-password" placeholder="비밀번호">
+  <button class="btn" id="loginBtn" style="width:100%">로그인</button>
+  <div id="authMessage" class="feedback" style="display:none"></div>
+  <p class="footer-note">Firebase 계정은 이미 만들어져 있습니다. 비밀번호는 이 앱의 로그인 화면에만 입력하고, ChatGPT 대화에는 보내지 마세요.</p>
+ </div>
+</div>
 <div id="installHelp" class="hidden" style="position:fixed;inset:0;background:#10213bcc;z-index:99;align-items:center;justify-content:center;padding:18px">
  <div class="card" style="max-width:440px;width:100%;margin:0">
   <div class="between"><h2>휴대전화에 앱처럼 설치하기</h2><button class="btn ghost" id="closeInstallHelp">닫기</button></div>
@@ -60,7 +72,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
  </div>
 </div>
 
-<header><div class="top"><div><div class="brand">✦ My English Journey</div><div class="tag">하루 10분, 영어를 내 언어로</div></div><div class="row"><span class="tag">LOCAL FIRST · V0.6</span><button class="btn ghost" id="installHelpBtn" style="padding:7px 10px;font-size:12px">휴대폰에 설치</button></div></div></header>
+<header><div class="top"><div><div class="brand">✦ My English Journey</div><div class="tag">하루 10분, 영어를 내 언어로</div></div><div class="row"><span class="tag" id="cloudStatus">로그인 필요</span><button class="btn ghost" id="logoutBtn" style="padding:7px 10px;font-size:12px;display:none">로그아웃</button><button class="btn ghost" id="installHelpBtn" style="padding:7px 10px;font-size:12px">휴대폰에 설치</button></div></div></header>
 <main>
  <div class="hero">
   <div><div class="eyebrow">YOUR DAILY ENGLISH</div><h1>오늘도 한 문장을 내 것으로.</h1><p>배운 패턴을 쌓고, 실제 대화에서 사용할 수 있도록.</p></div>
@@ -69,7 +81,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
    <select id="mode" class="select" aria-label="학습 방식"><option value="mix">혼합 학습</option><option value="speak">말하기 먼저</option><option value="write">쓰기 먼저</option></select>
   </div>
  </div>
- <div class="notice small">각자 휴대전화에서 사용하는 개인 학습 기록장입니다. <b>CALEB와 ESTHER의 진도와 문장 기록은 각 기기에 따로 저장</b>되며 자동 공유되지 않습니다. 매주 새 수업 자료는 같은 JSON 파일을 각 기기에 한 번씩 가져오면 됩니다.</div>
+ <div class="notice small">로그인한 계정의 학습 기록은 Firestore에 저장되어 여러 기기에서 동기화됩니다. 공통 커리큘럼과 주간 수업 자료도 두 계정이 함께 사용합니다.</div>
  <div class="tabs">
   <button class="tab active" data-page="today">오늘 학습</button>
   <button class="tab" data-page="curriculum">DAY 커리큘럼</button>
@@ -155,18 +167,21 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
   </div>
   <div class="card">
    <h2>학습 데이터 백업 및 복원</h2>
-   <p class="small muted">학습 기록은 현재 기기의 브라우저에만 저장됩니다. 기기 변경이나 브라우저 초기화에 대비해 주기적으로 백업 파일을 내려받아 보관하세요.</p>
+   <p class="small muted">학습 기록은 로그인 계정의 클라우드와 현재 기기에 저장됩니다. 중요한 기록은 백업 파일로도 보관하실 수 있습니다.</p>
    <div class="row"><button class="btn secondary" id="exportBackup">전체 백업 다운로드</button><label class="btn ghost" for="backupFile" style="cursor:pointer">백업 파일 복원</label><input id="backupFile" type="file" accept=".json,application/json" class="hidden"></div>
    <div id="backupFeedback" class="feedback hidden"></div>
   </div>
   <div class="card">
    <h2>앱 사용 및 데이터 안내</h2>
-   <p class="small">• 학습자는 <b>CALEB</b>와 <b>ESTHER</b>로 구분됩니다.<br>• 두 사람의 문장과 DAY 완료 기록은 각각 저장됩니다.<br>• 공통 커리큘럼은 두 사람에게 함께 적용됩니다.<br>• AI 문장 교정과 실제 회화 연습은 ChatGPT 대화에서 진행합니다. 수업 분석 결과는 JSON으로 앱에 가져옵니다.<br>• 학습 기록은 현재 기기에만 저장되며, 다른 기기와 자동 동기화되지 않습니다.</p>
-   <p class="footer-note">향후 서버와 AI API를 연결하면 녹취 업로드부터 수업 분석, 개인별 과제 생성, 기기 간 동기화까지 자동화할 수 있습니다.</p>
+   <p class="small">• 학습자는 <b>CALEB</b>와 <b>ESTHER</b>로 구분됩니다.<br>• 두 사람의 문장과 DAY 완료 기록은 각각 저장됩니다.<br>• 공통 커리큘럼은 두 사람에게 함께 적용됩니다.<br>• AI 문장 교정과 실제 회화 연습은 ChatGPT 대화에서 진행합니다. 수업 분석 결과는 JSON으로 앱에 가져옵니다.<br>• 로그인한 계정의 개인 학습 기록과 공통 커리큘럼은 Firestore를 통해 기기 간 동기화됩니다. 인터넷 연결이 필요합니다.</p>
+   <p class="footer-note">수업 녹취 분석은 계속 ChatGPT에서 진행하고, 생성된 JSON을 가져오면 공통 커리큘럼이 클라우드에 반영됩니다.</p>
   </div>
  </section>
 </main>
 <nav class="navbottom"><button data-page="today" class="active">오늘</button><button data-page="curriculum">DAY</button><button data-page="lesson">수업</button><button data-page="history">기록</button></nav>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const STORE='my_english_journey_v06';
@@ -193,6 +208,35 @@ function freshData(){
  };
 }
 let db;
+const firebaseConfig={apiKey:"AIzaSyCLdK__2otw7i58w40opzhPq8oUcGD4wdU",authDomain:"my-english-journey-78f79.firebaseapp.com",projectId:"my-english-journey-78f79",storageBucket:"my-english-journey-78f79.firebasestorage.app",messagingSenderId:"362350661459",appId:"1:362350661459:web:bc6447fd985bf67fd6dba6",measurementId:"G-D68ZWG0D1X"};
+let auth, cloud, signedLearner=null, cloudReady=false, cloudTimer=null, personalUnsub=null, sharedUnsub=null, applyingRemote=false;
+function setCloudStatus(msg){const el=$("cloudStatus");if(el)el.textContent=msg}
+function showAuthMessage(msg){const el=$("authMessage");el.style.display="block";el.textContent=msg}
+function personalPayload(name){const x=db.learners[name]||{progress:{},corrections:[],chatHistory:[]};return {learner:name,progress:x.progress||{},corrections:x.corrections||[],chatHistory:x.chatHistory||[],activeDay:db.activeDay[name]||nextDayFor(name)}}
+function sharedPayload(){return {curriculum:db.curriculum||seed,lessonPacks:db.lessonPacks||[]}}
+function queueCloudSave(){if(!cloudReady||!signedLearner||applyingRemote)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(async()=>{try{setCloudStatus("동기화 중…");await Promise.all([cloud.collection("users").doc(auth.currentUser.uid).collection("private").doc("appData").set(personalPayload(signedLearner)),cloud.collection("shared").doc("curriculum").set(sharedPayload())]);setCloudStatus("클라우드 동기화 완료")}catch(e){console.error(e);setCloudStatus("동기화 오류 · 인터넷 확인")}},700)}
+function saveDB(){localStorage.setItem(STORE,JSON.stringify(db));queueCloudSave()}
+function renderAll(){renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory()}
+function applyPersonal(data){if(!data||!signedLearner)return;applyingRemote=true;db.learners[signedLearner]={progress:data.progress||{},corrections:data.corrections||[],chatHistory:data.chatHistory||[]};db.activeDay[signedLearner]=Number(data.activeDay||nextDayFor(signedLearner));localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
+function applyShared(data){if(!data)return;applyingRemote=true;if(Array.isArray(data.curriculum)&&data.curriculum.length)db.curriculum=data.curriculum;if(Array.isArray(data.lessonPacks))db.lessonPacks=data.lessonPacks;localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
+async function startCloudSession(user){
+ const email=(user.email||"").toLowerCase();signedLearner=email==="jsn1064@gmail.com"?"CALEB":email==="gawaimy78@gmail.com"?"ESTHER":null;
+ if(!signedLearner){await auth.signOut();showAuthMessage("등록된 학습자 이메일이 아닙니다.");return}
+ $("authGate").style.display="none";$("logoutBtn").style.display="inline-block";$("learner").value=signedLearner;$("learner").disabled=true;setCloudStatus("클라우드 연결 중…");
+ const personalRef=cloud.collection("users").doc(user.uid).collection("private").doc("appData");
+ const sharedRef=cloud.collection("shared").doc("curriculum");
+ try{
+  const [personalSnap,sharedSnap]=await Promise.all([personalRef.get(),sharedRef.get()]);
+  if(sharedSnap.exists)applyShared(sharedSnap.data());
+  else await sharedRef.set(sharedPayload());
+  if(personalSnap.exists)applyPersonal(personalSnap.data());
+  else await personalRef.set(personalPayload(signedLearner));
+  cloudReady=true;renderAll();setCloudStatus("클라우드 동기화 완료");
+  if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();
+  personalUnsub=personalRef.onSnapshot(s=>{if(s.exists&&cloudReady)applyPersonal(s.data())},e=>{console.error(e);setCloudStatus("개인 기록 연결 오류")});
+  sharedUnsub=sharedRef.onSnapshot(s=>{if(s.exists&&cloudReady)applyShared(s.data())},e=>{console.error(e);setCloudStatus("공통 자료 연결 오류")});
+ }catch(e){console.error(e);cloudReady=false;setCloudStatus("클라우드 연결 실패");$("authGate").style.display="flex";showAuthMessage("클라우드에 연결하지 못했습니다. 인터넷과 Firestore 규칙을 확인해 주세요. ("+e.message+")")}
+}
 function safeParse(s,fallback){try{return JSON.parse(s)||fallback}catch(e){return fallback}}
 function migrateOld(){
  const d=freshData();
@@ -270,7 +314,7 @@ function setPage(page){
 }
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
 $("goCurriculum").onclick=()=>setPage("curriculum");
-$("learner").onchange=()=>{renderToday();renderSide();renderHistory();renderLessonHistory()};
+$("learner").onchange=()=>{if(signedLearner)$("learner").value=signedLearner;renderToday();renderSide();renderHistory();renderLessonHistory()};
 $("mode").onchange=()=>localStorage.setItem("mej_mode",$("mode").value);
 
 function renderToday(){
@@ -423,9 +467,9 @@ $("downloadTemplate").onclick=()=>{
  downloadJSON(sample,"my_english_journey_weekly_pack_template.json");
 };
 function downloadJSON(obj,name){const blob=new Blob([JSON.stringify(obj,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
-$("exportBackup").onclick=()=>downloadJSON(db,"my_english_journey_backup.json");
+$("exportBackup").onclick=()=>{const n=signedLearner||learner();const backup={version:7,curriculum:db.curriculum,lessonPacks:db.lessonPacks,learners:{[n]:db.learners[n]},activeDay:{[n]:db.activeDay[n]}};downloadJSON(backup,"my_english_journey_"+n.toLowerCase()+"_backup.json")};
 $("backupFile").onchange=async e=>{
- const f=e.target.files[0];if(!f)return;try{const parsed=JSON.parse(await f.text());if(!parsed.learners||!parsed.curriculum)throw new Error("지원하지 않는 백업 형식입니다.");if(!confirm("현재 앱의 기록을 백업 파일의 내용으로 바꾸시겠습니까?"))return;db=normalizeData(parsed);saveDB();renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory();$("backupFeedback").classList.remove("hidden");$("backupFeedback").textContent="백업을 복원했습니다. 이전 버전의 아내 학습 기록도 ESTHER로 옮겼습니다."}catch(err){$("backupFeedback").classList.remove("hidden");$("backupFeedback").textContent="복원 실패: "+err.message}e.target.value="";
+ const f=e.target.files[0];if(!f)return;try{const parsed=JSON.parse(await f.text());if(!parsed.learners||!parsed.curriculum)throw new Error("지원하지 않는 백업 형식입니다.");if(!confirm("현재 앱의 기록을 백업 파일의 내용으로 바꾸시겠습니까?"))return;const n=signedLearner||learner();if(Array.isArray(parsed.curriculum)&&parsed.curriculum.length)db.curriculum=parsed.curriculum;if(Array.isArray(parsed.lessonPacks))db.lessonPacks=parsed.lessonPacks;if(parsed.learners&&parsed.learners[n])db.learners[n]=parsed.learners[n];if(parsed.activeDay&&parsed.activeDay[n])db.activeDay[n]=parsed.activeDay[n];db=normalizeData(db);saveDB();renderAll();$("backupFeedback").classList.remove("hidden");$("backupFeedback").textContent="백업을 복원했습니다. 이전 버전의 아내 학습 기록도 ESTHER로 옮겼습니다."}catch(err){$("backupFeedback").classList.remove("hidden");$("backupFeedback").textContent="복원 실패: "+err.message}e.target.value="";
 };
 
 $("installHelpBtn").onclick=()=>$("installHelp").classList.remove("hidden");
@@ -435,7 +479,14 @@ if("serviceWorker" in navigator && location.protocol!=="file:"){
 }
 
 loadDB();
-const savedMode=localStorage.getItem("mej_mode");if(savedMode)$("mode").value=savedMode;
-renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory();
+const savedMode=localStorage.getItem("mej_mode");if(savedMode)$ ("mode").value=savedMode;
+renderAll();
+try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();cloud=firebase.firestore();cloud.settings({ignoreUndefinedProperties:true});
+ $("loginBtn").onclick=async()=>{const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||!password){showAuthMessage("이메일과 비밀번호를 입력해 주세요.");return}$("loginBtn").disabled=true;try{await auth.signInWithEmailAndPassword(email,password)}catch(e){showAuthMessage("로그인에 실패했습니다. 이메일과 비밀번호를 확인해 주세요. ("+e.message+")")}finally{$("loginBtn").disabled=false}};
+ $("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginBtn").click()});
+ $("logoutBtn").onclick=async()=>{cloudReady=false;await auth.signOut();$("logoutBtn").style.display="none";signedLearner=null};
+ auth.onAuthStateChanged(user=>{cloudReady=false;if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();if(user)startCloudSession(user);else{$("authGate").style.display="flex";$("logoutBtn").style.display="none";$("learner").disabled=true;setCloudStatus("로그인 필요")}});
+}catch(e){console.error(e);showAuthMessage("Firebase 초기화에 실패했습니다. 인터넷 연결을 확인해 주세요.")}
+
 </script>
 </body></html>
