@@ -214,7 +214,7 @@ function setCloudStatus(msg){const el=$("cloudStatus");if(el)el.textContent=msg}
 function showAuthMessage(msg){const el=$("authMessage");el.style.display="block";el.textContent=msg}
 // Firestore는 배열 안에 배열을 직접 넣을 수 없으므로 저장 시 배열을 표식 객체로 감싸고,
 // 읽을 때 원래 배열로 복원합니다. 앱 내부 데이터 구조와 JSON 백업 형식은 그대로 유지됩니다.
-const ARRAY_MARKER="__mej_array_container_v2__";
+const ARRAY_MARKER="mejArrayContainerV3";
 function encodeFirestore(value){
  if(Array.isArray(value)){
   const items={};
