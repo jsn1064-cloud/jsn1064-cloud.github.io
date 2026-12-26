@@ -45,6 +45,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
 .navbottom{display:none}
 @media(max-width:760px){main{margin:13px auto}.layout{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.card{padding:15px}.navbottom{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);justify-content:space-around;padding:8px 3px calc(8px + env(safe-area-inset-bottom));z-index:5}.navbottom button{border:0;background:none;color:#64748b;font-size:11px;font-weight:750;padding:7px}.navbottom button.active{color:var(--blue)}}
 
+.lesson-card{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}.lesson-card summary{cursor:pointer;list-style:none;font-weight:850}.lesson-card summary::-webkit-details-marker{display:none}.lesson-card[open]{border-color:#b8c5f4}.lesson-section{padding:12px 0;border-top:1px solid var(--line)}.lesson-section h3{font-size:15px;margin:0 0 7px}.lesson-section p{margin:5px 0;color:#475569}.lesson-example{padding:9px 11px;background:#f7f8fc;border-radius:10px;margin:7px 0}.lesson-example b{display:block}.lesson-example small{color:var(--muted)}
 #installHelp:not(.hidden){display:flex!important}
 @media(max-width:520px){header .top{align-items:center}}
 </style>
@@ -86,6 +87,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
   <button class="tab active" data-page="today">오늘 학습</button>
   <button class="tab" data-page="curriculum">DAY 커리큘럼</button>
   <button class="tab" data-page="lesson">주간 수업 업데이트</button>
+  <button class="tab" data-page="notes">영어 수업 노트</button>
   <button class="tab" data-page="history">학습 기록·백업</button>
  </div>
 
@@ -160,6 +162,13 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
   </div>
  </section>
 
+ <section id="notes" class="hidden">
+  <div class="card">
+   <div class="between"><div><h2>영어 수업 노트</h2><p class="small muted">주간 DAY 학습과 별도로, 실제 영어 수업에서 배운 내용을 회차별로 복습합니다.</p></div><span class="pill" id="lessonNotesCount">3회차</span></div>
+   <div class="notice small">수업의 핵심 설명과 실제 예문을 보존했습니다. 보충 설명은 수업 내용을 이해하기 위한 문법 안내입니다.</div>
+   <div id="lessonNotesList"></div>
+  </div>
+ </section>
  <section id="history" class="hidden">
   <div class="card">
    <h2>개인별 학습 기록</h2><div class="row"><div><div class="stat" id="totalDone">0</div><div class="small muted">완료한 DAY</div></div><div style="margin-left:20px"><div class="stat" id="historyLearner">CALEB</div><div class="small muted">현재 학습자</div></div></div>
@@ -178,7 +187,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
   </div>
  </section>
 </main>
-<nav class="navbottom"><button data-page="today" class="active">오늘</button><button data-page="curriculum">DAY</button><button data-page="lesson">수업</button><button data-page="history">기록</button></nav>
+<nav class="navbottom"><button data-page="today" class="active">오늘</button><button data-page="curriculum">DAY</button><button data-page="lesson">수업</button><button data-page="notes">노트</button><button data-page="history">기록</button></nav>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -192,11 +201,13 @@ const seed=[
  {day:9,week:2,pattern:"I'm happy with ~",meaning:"~에 만족해 / ~가 마음에 들어",hint:"I'm happy with + 명사",examples:[["I'm happy with my new phone.","새 휴대전화가 마음에 들어요."],["I'm happy with this room.","이 방이 마음에 들어요."],["I'm happy with the results.","결과에 만족해요."]],notes:["happy with는 어떤 결과나 상태에 만족한다는 뜻입니다."],practice:["최근 구입한 물건이나 결과에 만족하는지 말해 보세요.","현재 생활이나 환경 중 마음에 드는 것을 말해 보세요."]},
  {day:10,week:2,pattern:"I'm busy with ~",meaning:"~하느라 바빠",hint:"I'm busy with + 명사 / I'm busy + 동사-ing",examples:[["I'm busy with housework.","집안일로 바빠요."],["I'm busy with packing.","짐 싸느라 바빠요."],["I'm busy with this report.","이 보고서 때문에 바빠요."]],notes:["busy with 뒤에는 명사가 옵니다. 동작을 말할 때는 I'm busy doing something처럼 표현할 수 있습니다."],practice:["요즘 바쁜 이유를 말해 보세요.","이번 주 처리해야 할 일을 표현해 보세요."]}
 ];
+const LESSON_NOTES_SEED=[{"id":"lesson-01","number":1,"title":"영어 문장의 기본 구조와 청크 말하기","subtitle":"Basic Sentence Structure & Chunking","topic":"기본 어순 SVO, 일반동사와 be동사, 전치사 청크","sections":[{"heading":"핵심 개념","body":["영어의 기본 어순은 주어 + 동사 + 목적어(SVO)입니다.","영어에서는 주어 생략이 제한적이므로 주어와 어순을 분명히 말합니다.","정확히는 한 절(clause)에 중심 정형동사가 하나씩 온다는 원리를 초급 기준으로 익힙니다.","문장은 to부정사, 동명사, 접속사 등을 활용해 확장할 수 있습니다."]},{"heading":"일반동사와 be동사","body":["일반동사는 먹다, 가다, 마시다처럼 행동을 표현합니다.","be동사는 정체성, 상태, 위치를 연결합니다."],"examples":[["I drink coffee.","저는 커피를 마셔요."],["I'm a missionary.","저는 선교사입니다."],["I'm hungry.","저는 배고파요."],["I'm happy.","저는 행복해요."]]},{"heading":"전치사 표현을 청크로 익히기","body":["전치사는 뒤의 명사와 함께 덩어리로 익히면 말하기가 쉬워집니다."],"examples":[["I'm at church.","저는 교회에 있어요."],["I'm in Korea.","저는 한국에 있어요."],["I'm in a bad mood.","저는 기분이 좋지 않아요."],["I'm interested in worship.","저는 예배에 관심이 있어요."]]},{"heading":"청크 단위 문장 확장","body":["기본 문장을 먼저 말하고 시간, 장소, 함께하는 사람 등의 정보를 덧붙입니다."],"examples":[["I drink coffee every morning with my wife at home.","저는 매일 아침 집에서 아내와 함께 커피를 마셔요."]]}],"practice":["I'm at ...으로 장소 문장 3개 만들기","I'm interested in ...으로 관심사 표현하기","기본문장에 시간·장소·함께하는 사람을 덧붙이기"],"master":["I drink coffee every morning with my wife at home.","저는 매일 아침 집에서 아내와 함께 커피를 마셔요."]},{"id":"lesson-02","number":2,"title":"문장 확장하기: 목적, 동시 행동, 구동사","subtitle":"Purpose, Simultaneous Actions & Phrasal Verbs","topic":"to부정사, while/by + -ing, 구동사, afraid of","sections":[{"heading":"to + 동사원형: 목적","body":["무엇을 하기 위해 행동하는지 설명할 때 목적의 to부정사를 사용합니다.","목적을 나타내는 to 뒤에는 동사원형이 옵니다."],"examples":[["I came here to study English.","영어를 공부하려고 여기에 왔어요."],["I came here to meet my friend.","친구를 만나려고 여기에 왔어요."],["I came here to pray.","기도하려고 여기에 왔어요."],["I go to Makro to buy eggs.","달걀을 사려고 마크로에 가요."],["I turned on my computer to check my email.","이메일을 확인하려고 컴퓨터를 켰어요."]]},{"heading":"while + -ing: ~하면서","body":["두 행동이 동시에 일어나는 상황을 표현합니다.","while 뒤의 주어와 be동사가 생략된 축약 표현으로 -ing가 올 수 있습니다."],"examples":[["I study English while listening to music.","음악을 들으면서 영어를 공부해요."],["I eat breakfast while listening to the news.","뉴스를 들으면서 아침을 먹어요."],["I did the dishes while singing.","노래하면서 설거지했어요."],["I fell asleep while watching TV.","TV를 보다가 잠들었어요."]]},{"heading":"by + -ing: ~함으로써","body":["어떤 방법이나 수단으로 결과를 얻었는지 표현합니다."],"examples":[["I learned English by watching movies.","영화를 보면서 영어를 배웠어요."],["I improved my English skills by reading books.","책을 읽음으로써 영어 실력을 향상했어요."]]},{"heading":"자주 쓰는 구동사","body":["wake up은 잠에서 깨다, get up은 잠자리에서 일어나다입니다.","turn on의 목적어가 대명사이면 가운데에 둡니다: Turn it on. (Turn on it은 틀린 어순)"],"examples":[["get up / sit down / lie down","일어나다 / 앉다 / 눕다"],["turn on / turn off","켜다 / 끄다"],["fall asleep / do the dishes","잠들다 / 설거지하다"],["take a rest / take a break","휴식을 취하다"]]},{"heading":"I'm afraid of + 명사/-ing","body":["전치사 of 뒤에는 명사 또는 동명사가 옵니다."],"examples":[["I'm afraid of dogs.","저는 개가 무서워요."],["I'm afraid of driving.","저는 운전하는 것이 두려워요."],["I'm afraid of making mistakes.","저는 실수하는 것이 두려워요."],["I'm afraid of speaking English.","저는 영어로 말하는 것이 두려워요."]]}],"practice":["I came here to ... 문장 만들기","while + -ing로 동시에 하는 행동 표현하기","I'm afraid of ...로 자신의 두려움 표현하기","구동사 3개를 골라 일상 문장 만들기"],"master":["I want to express what I really want to say.","제가 정말 하고 싶은 말을 표현하고 싶어요."]},{"id":"lesson-03","number":3,"title":"문장 확장하기: 관계대명사와 다양한 연결 표현","subtitle":"Expanding Sentences with Relative Clauses","topic":"전치사+명사, to부정사, 동명사, who/which/that/what","sections":[{"heading":"레고처럼 표현 조립하기","body":["자주 쓰는 표현을 하나의 덩어리(Chunk)로 익힌 다음 필요한 부분을 바꿔 끼웁니다.","처음부터 완벽한 문장을 만들려고 부담을 갖기보다 짧고 익숙한 표현부터 입에 붙입니다."],"examples":[["I'm in a meeting.","저는 회의 중이에요."],["I'm interested in worship.","저는 예배에 관심이 있어요."],["I'm good at playing the guitar.","저는 기타를 잘 쳐요."],["I'm tired of cooking.","저는 요리하는 것이 지긋지긋해요."],["I'm into singing.","저는 요즘 노래 부르기에 푹 빠져 있어요."]]},{"heading":"전치사 + 명사로 문장 확장","body":["전치사 뒤에는 명사 또는 명사 역할을 하는 표현이 옵니다.","장소, 시간, 동반자 정보를 기본 문장 뒤에 덧붙입니다."],"examples":[["I drink coffee at a café.","저는 카페에서 커피를 마셔요."],["I drink coffee with my husband.","저는 남편과 함께 커피를 마셔요."],["I drink coffee in the morning.","저는 아침에 커피를 마셔요."]]},{"heading":"to부정사와 -ing 복습","body":["목적의 to 뒤에는 동사원형이 옵니다.","while + -ing는 동시에 일어나는 행동, by + -ing는 수단이나 방법을 표현합니다.","동명사는 동작을 명사처럼 표현합니다."],"examples":[["I drink coffee to wake up.","잠을 깨려고 커피를 마셔요."],["I listen to music while studying.","공부하면서 음악을 들어요."],["I like studying English.","저는 영어 공부하는 것을 좋아해요."]]},{"heading":"관계대명사 WHO","body":["사람을 설명할 때 who를 사용합니다.","who가 뒤 절의 주어 역할을 하면 who 뒤에 동사가 이어집니다."],"examples":[["I have a friend who lives in Seoul.","저는 서울에 사는 친구가 한 명 있어요."],["I have a friend who works at Samsung.","저는 삼성에서 일하는 친구가 한 명 있어요."],["I have a son who loves pizza.","저는 피자를 아주 좋아하는 아들이 있어요."]]},{"heading":"관계대명사 WHICH / THAT","body":["사물이나 동물을 설명할 때 which 또는 that을 사용할 수 있습니다.","관계대명사 앞에 선행사가 먼저 나오고 뒤에서 추가 설명을 붙입니다.","목적격 관계대명사는 일상 영어에서 생략되기도 합니다."],"examples":[["I have a book that you gave me yesterday.","저는 당신이 어제 저에게 준 책을 가지고 있어요."],["This is the table that I bought at IKEA last year.","이것은 제가 작년에 이케아에서 산 탁자예요."],["The book which you gave me is interesting.","당신이 저에게 준 책은 흥미로워요."]]},{"heading":"주격과 목적격 구분","body":["주격: a friend who lives in Seoul — who가 뒤 절의 주어입니다.","목적격: a book that you gave me — that이 뒤 절의 목적어입니다.","사람의 목적격으로 whom을 쓸 수 있지만 회화에서는 who를 쓰거나 생략하는 경우도 많습니다."]},{"heading":"WHAT의 특별한 기능","body":["what은 선행사를 포함하는 관계대명사로, 앞에 별도의 명사를 두지 않고 '~하는 것'이라는 의미를 나타냅니다."],"examples":[["This is what I want.","이것이 바로 제가 원하는 것입니다."]]},{"heading":"여러 확장 방법 연결하기","body":["기본 문장을 먼저 말한 뒤 장소, 목적, 방법, 관계대명사절, 이유 등을 필요한 만큼 덧붙입니다.","문장을 무조건 길게 만드는 것이 아니라 전달에 꼭 필요한 정보를 자연스럽게 추가합니다."],"examples":[["I'm planning to buy a camera at Makro.","저는 마크로에서 카메라를 살 계획이에요."],["I'm planning to buy a camera to start a YouTube channel.","유튜브 채널을 시작하려고 카메라를 살 계획이에요."],["I'm planning to buy a camera using the coupon that you gave me yesterday.","어제 당신이 저에게 준 쿠폰을 사용해서 카메라를 살 계획이에요."],["I'm planning to buy a camera because my phone is broken.","휴대전화가 고장 나서 카메라를 살 계획이에요."]]}],"practice":["I'm interested in ...으로 관심사 표현하기","I'm good at ...으로 잘하는 일 표현하기","I'm afraid of ...로 두려운 일 표현하기","I'm into ...로 요즘 빠져 있는 일 표현하기","who로 사람을 설명하는 문장 만들기","that 또는 which로 사물을 설명하는 문장 만들기"],"master":["I want to express what I really want to say.","제가 정말 하고 싶은 말을 표현하고 싶어요."]}];
 function freshData(){
  return {
   version:6,
   curriculum:seed,
   lessonPacks:[],
+  lessonNotes:LESSON_NOTES_SEED,
   learners:{
    CALEB:{progress:{
     6:{s1:"I'm tired of waiting.",s2:"I'm tired of traffic jams.",master:"I'm tired of traffic jams.",completed:true,completedAt:"2026-12-22"},
@@ -245,12 +256,12 @@ function decodeFirestore(value){
  return value;
 }
 function personalPayload(name){const x=db.learners[name]||{progress:{},corrections:[],chatHistory:[]};return encodeFirestore({learner:name,progress:x.progress||{},corrections:x.corrections||[],chatHistory:x.chatHistory||[],activeDay:db.activeDay[name]||nextDayFor(name)})}
-function sharedPayload(){return encodeFirestore({curriculum:db.curriculum||seed,lessonPacks:db.lessonPacks||[]})}
+function sharedPayload(){return encodeFirestore({curriculum:db.curriculum||seed,lessonPacks:db.lessonPacks||[],lessonNotes:db.lessonNotes||LESSON_NOTES_SEED})}
 function queueCloudSave(){if(!cloudReady||!signedLearner||applyingRemote)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(async()=>{try{setCloudStatus("동기화 중…");await Promise.all([cloud.collection("users").doc(auth.currentUser.uid).collection("private").doc("appData").set(personalPayload(signedLearner)),cloud.collection("shared").doc("curriculum").set(sharedPayload())]);setCloudStatus("클라우드 동기화 완료")}catch(e){console.error(e);setCloudStatus("동기화 오류 · 인터넷 확인")}},700)}
 function saveDB(){localStorage.setItem(STORE,JSON.stringify(db));queueCloudSave()}
-function renderAll(){renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory()}
+function renderAll(){renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory();renderLessonNotes()}
 function applyPersonal(raw){if(!raw||!signedLearner)return;const data=decodeFirestore(raw);applyingRemote=true;db.learners[signedLearner]={progress:data.progress||{},corrections:data.corrections||[],chatHistory:data.chatHistory||[]};db.activeDay[signedLearner]=Number(data.activeDay||nextDayFor(signedLearner));localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
-function applyShared(raw){if(!raw)return;const data=decodeFirestore(raw);applyingRemote=true;if(Array.isArray(data.curriculum)&&data.curriculum.length)db.curriculum=data.curriculum;if(Array.isArray(data.lessonPacks))db.lessonPacks=data.lessonPacks;localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
+function applyShared(raw){if(!raw)return;const data=decodeFirestore(raw);applyingRemote=true;if(Array.isArray(data.curriculum)&&data.curriculum.length)db.curriculum=data.curriculum;if(Array.isArray(data.lessonPacks))db.lessonPacks=data.lessonPacks;if(Array.isArray(data.lessonNotes)&&data.lessonNotes.length)db.lessonNotes=data.lessonNotes;localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
 async function startCloudSession(user){
  const email=(user.email||"").toLowerCase();signedLearner=email==="jsn1064@gmail.com"?"CALEB":email==="gawaimy78@gmail.com"?"ESTHER":null;
  if(!signedLearner){await auth.signOut();showAuthMessage("등록된 학습자 이메일이 아닙니다.");return}
@@ -263,7 +274,7 @@ async function startCloudSession(user){
   else await sharedRef.set(sharedPayload());
   if(personalSnap.exists)applyPersonal(personalSnap.data());
   else await personalRef.set(personalPayload(signedLearner));
-  cloudReady=true;renderAll();setCloudStatus("클라우드 동기화 완료");
+  cloudReady=true;renderAll();if(!Array.isArray(sharedSnap.data()?.lessonNotes))queueCloudSave();setCloudStatus("클라우드 동기화 완료");
   if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();
   personalUnsub=personalRef.onSnapshot(s=>{if(s.exists&&cloudReady)applyPersonal(s.data())},e=>{console.error(e);setCloudStatus("개인 기록 연결 오류")});
   sharedUnsub=sharedRef.onSnapshot(s=>{if(s.exists&&cloudReady)applyShared(s.data())},e=>{console.error(e);setCloudStatus("공통 자료 연결 오류")});
@@ -291,6 +302,7 @@ function normalizeData(source){
  d.version=6;
  if(!Array.isArray(d.curriculum)||!d.curriculum.length)d.curriculum=seed;
  if(!Array.isArray(d.lessonPacks))d.lessonPacks=[];
+ if(!Array.isArray(d.lessonNotes)||!d.lessonNotes.length)d.lessonNotes=LESSON_NOTES_SEED;
  if(!d.learners)d.learners={};
  const oldEsther=d.learners.Miyong||{};
  const currentEsther=d.learners.ESTHER||{};
@@ -342,6 +354,7 @@ function setPage(page){
  ["today","curriculum","lesson","history"].forEach(p=>$(p).classList.toggle("hidden",p!==page));
  if(page==="curriculum")renderCurriculum();
  if(page==="lesson")renderLessonHistory();
+ if(page==="notes")renderLessonNotes();
  if(page==="history")renderHistory();
 }
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
@@ -422,6 +435,19 @@ function renderHistory(){
  const name=learner(),all=db.curriculum.slice().sort((a,b)=>a.day-b.day),p=db.learners[name].progress;
  const hist=all.filter(x=>p[x.day]?.completed).reverse();$("totalDone").textContent=hist.length;$("historyLearner").textContent=name;
  $("historyList").innerHTML=hist.length?hist.map(x=>`<div class="example"><b>DAY ${x.day} · ${escapeHtml(x.pattern)}</b><small>${escapeHtml(p[x.day].master||"")}${p[x.day].completedAt?" · "+new Date(p[x.day].completedAt).toLocaleDateString():""}</small></div>`).join(""):'아직 완료한 학습 기록이 없습니다.';
+}
+function renderLessonNotes(){
+ const list=$("lessonNotesList"),items=db.lessonNotes||LESSON_NOTES_SEED;
+ $("lessonNotesCount").textContent=items.length+"회차";
+ list.innerHTML=items.slice().sort((a,b)=>a.number-b.number).map((lesson,index)=>`
+  <details class="lesson-card" ${index===items.length-1?"open":""}>
+   <summary><div class="between"><span>LESSON ${String(lesson.number).padStart(2,"0")} · ${escapeHtml(lesson.title)}</span><span class="pill">복습하기</span></div><div class="small muted" style="font-weight:500;margin-top:5px">${escapeHtml(lesson.topic||lesson.subtitle||"")}</div></summary>
+   <div style="padding-top:12px"><p class="small muted">${escapeHtml(lesson.subtitle||"")}</p>
+    ${(lesson.sections||[]).map(sec=>`<div class="lesson-section"><h3>${escapeHtml(sec.heading)}</h3>${(sec.body||[]).map(p=>`<p>${escapeHtml(p)}</p>`).join("")}${(sec.examples||[]).map(ex=>`<div class="lesson-example"><b>${escapeHtml(ex[0])}</b><small>${escapeHtml(ex[1])}</small></div>`).join("")}</div>`).join("")}
+    <div class="lesson-section"><h3>실전 연습 과제</h3><ol>${(lesson.practice||[]).map(t=>`<li>${escapeHtml(t)}</li>`).join("")}</ol></div>
+    <div class="lesson-section"><h3>오늘의 마스터 문장</h3><div class="quote">${escapeHtml(lesson.master?.[0]||"")}</div><p>${escapeHtml(lesson.master?.[1]||"")}</p></div>
+   </div>
+  </details>`).join("");
 }
 function renderLessonHistory(){
  const box=$("lessonHistory");if(!db.lessonPacks.length){box.textContent="아직 가져온 수업 자료가 없습니다.";return}
