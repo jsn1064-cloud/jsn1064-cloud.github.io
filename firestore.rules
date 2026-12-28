@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function hasRole(roleName) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/userRoles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/userRoles/$(request.auth.uid)).data.role == roleName
+        && get(/databases/$(database)/documents/userRoles/$(request.auth.uid)).data.active == true;
+    }
+    function isTeacher() { return hasRole('teacher'); }
+    function isLearner() { return hasRole('learner'); }
+    function isApprovedUser() { return isTeacher() || isLearner(); }
+
+    // Provision roles only through Firebase Console or trusted Admin SDK.
+    match /userRoles/{userId} {
+      allow get: if signedIn() && (request.auth.uid == userId || isTeacher());
+      allow list: if isTeacher();
+      allow create, update, delete: if false;
+    }
+
+    // Learners own their records; teachers may read them for coaching.
+    match /users/{userId}/private/{documentId} {
+      allow read: if signedIn()
+        && ((isLearner() && request.auth.uid == userId) || isTeacher());
+      allow create, update, delete: if isLearner() && request.auth.uid == userId;
+    }
+
+    // Legacy V0.8 payload is read-only to learners during migration.
+    match /shared/{documentId} {
+      allow read: if isApprovedUser();
+      allow create, update, delete: if isTeacher();
+    }
+
+    match /lessonDrafts/{draftId} {
+      allow read, write: if isTeacher();
+    }
+
+    match /publishedLessons/{lessonId} {
+      allow read: if isApprovedUser();
+      allow create, update, delete: if isTeacher();
+    }
+
+    match /submissions/{submissionId} {
+      allow read: if isTeacher()
+        || (isLearner() && resource.data.learnerUid == request.auth.uid);
+      allow create: if isLearner()
+        && request.resource.data.learnerUid == request.auth.uid
+        && request.resource.data.status == 'submitted'
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0;
+      allow update: if isTeacher()
+        || (isLearner()
+          && resource.data.learnerUid == request.auth.uid
+          && request.resource.data.learnerUid == resource.data.learnerUid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['text', 'status', 'revision', 'updatedAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.status in ['submitted', 'resubmitted']);
+      allow delete: if isTeacher();
+    }
+
+    // Append-only history of submissions and feedback events.
+    match /submissionHistory/{historyId} {
+      allow read: if isTeacher()
+        || (isLearner() && resource.data.learnerUid == request.auth.uid);
+      allow create: if isApprovedUser()
+        && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /feedback/{feedbackId} {
+      allow read: if isTeacher()
+        || (isLearner() && resource.data.learnerUid == request.auth.uid);
+      allow create, update, delete: if isTeacher();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
