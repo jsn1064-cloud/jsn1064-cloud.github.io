@@ -521,7 +521,14 @@ async function renderTeacherStats(){
  }catch(e){console.error(e);box.textContent="학습 현황을 불러오지 못했습니다: "+e.message}
 }
 async function renderTeacherDashboard(){
- if(!canManageCurriculum||signedRole!=="teacher")return;
+ if(!canManageCurriculum)return;
+ // CALEB is a curriculum administrator, not a teacher:
+ // he may manage weekly content but must not see learner progress or submissions.
+ if(signedRole!=="teacher"){
+  const box=$("teacherSubmissionList");
+  if(box)box.textContent="과제 첨삭과 전체 학습 현황은 Song 선생님 계정에서 확인합니다.";
+  return;
+ }
  await renderTeacherStats();
  const box=$("teacherSubmissionList");box.textContent="제출 문장을 불러오는 중입니다.";
  try{
