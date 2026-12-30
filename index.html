@@ -47,6 +47,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
 
 .lesson-card{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}.lesson-card summary{cursor:pointer;list-style:none;font-weight:850}.lesson-card summary::-webkit-details-marker{display:none}.lesson-card[open]{border-color:#b8c5f4}.lesson-section{padding:12px 0;border-top:1px solid var(--line)}.lesson-section h3{font-size:15px;margin:0 0 7px}.lesson-section p{margin:5px 0;color:#475569}.lesson-example{padding:9px 11px;background:#f7f8fc;border-radius:10px;margin:7px 0}.lesson-example b{display:block}.lesson-example small{color:var(--muted)}
 #installHelp:not(.hidden){display:flex!important}
+#passwordChangeModal:not(.hidden){display:flex!important}
 @media(max-width:520px){header .top{align-items:center}}
 </style>
 </head>
@@ -56,7 +57,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
  <div class="card" style="max-width:430px;width:100%;margin:0">
   <div class="brand" style="color:#172b4d">✦ My English Journey</div>
   <h2 style="margin:10px 0 4px">개인 계정으로 로그인</h2>
-  <p class="small muted">CALEB 또는 ESTHER 계정으로 로그인하면 학습 기록이 이 계정에 안전하게 연결됩니다.</p>
+  <p class="small muted">승인된 학습자 또는 선생님 계정으로 로그인하면 개인 학습 기록과 권한에 맞는 메뉴가 표시됩니다.</p>
   <label for="authEmail"><b>이메일</b></label><input id="authEmail" class="field" type="email" autocomplete="username" placeholder="이메일 주소">
   <label for="authPassword"><b>비밀번호</b></label><input id="authPassword" class="field" type="password" autocomplete="current-password" placeholder="비밀번호">
   <button class="btn" id="loginBtn" style="width:100%">로그인</button>
