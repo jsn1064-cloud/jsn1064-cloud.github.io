@@ -365,7 +365,7 @@ async function startCloudSession(user,sessionToken){
   if(signedRole==="learner"&&!signedLearner){await auth.signOut();showAuthMessage("등록된 학습자 이메일이 아닙니다.");return}
   if(signedRole==="teacher")signedLearner=null;
   canManageCurriculum=signedRole==="teacher"||roleData.curriculumAdmin===true;
-  $("authGate").style.display="none";$("logoutBtn").style.display="inline-block";
+  $("authGate").style.display="flex";showAuthMessage("계정 자료를 불러오는 중입니다.");$("logoutBtn").style.display="inline-block";
   $("teacherTab").classList.toggle("hidden",!canManageCurriculum);
   $("assignmentTab").classList.toggle("hidden",signedRole!=="learner");
   $("dailyAssignmentCard").classList.toggle("hidden",signedRole!=="learner");
@@ -426,6 +426,7 @@ async function startCloudSession(user,sessionToken){
   lessonPacksUnsub=lessonPacksRef.onSnapshot(x=>{if(x.exists&&cloudReady&&auth.currentUser?.uid===user.uid)applyLessonPacks(x.data())},e=>{console.error(e);setCloudStatus("주간 수업 자료 연결 오류")});
   if(signedRole==="teacher"){setPage("teacher");setCloudStatus("선생님 대시보드 연결 완료")}
   else{setPage("today");setCloudStatus("클라우드 동기화 완료")}
+  $("authGate").style.display="none";
  }catch(e){
   if(sessionToken!==authSessionSeq)return;
   console.error(e);cloudReady=false;setCloudStatus("클라우드 연결 실패");$("authGate").style.display="flex";showAuthMessage("계정 역할 또는 Firestore 접근을 확인해 주세요. ("+e.message+")")
@@ -605,6 +606,7 @@ function publishTeacherWeeklyPack(){
  if(db.lessonPacks.some(x=>x.importKey===importKey)){box.textContent="이미 게시된 주간 자료입니다. 중복으로 추가하지 않았습니다.";return}
  const maxDay=Math.max(0,...db.curriculum.map(x=>Number(x.day)||0));
  const start=Number(pack.startDay)||maxDay+1;
+ const nextWeek=Math.max(0,...db.curriculum.map(x=>Number(x.week)||0))+1;
  if(start<=maxDay){box.textContent="입력된 DAY "+start+"가 이미 등록된 커리큘럼과 겹칩니다. 기존 마지막 DAY는 "+maxDay+"입니다. 번호를 확인해 주세요.";return}
  const normalized=[];
  for(let i=0;i<5;i++){
@@ -612,7 +614,7 @@ function publishTeacherWeeklyPack(){
   if(!x||!String(x.pattern||"").trim()||!String(x.meaning||"").trim()||examples.length<3){box.textContent=(i+1)+"번째 패턴에 pattern, meaning, 예문 3개가 필요합니다.";return}
   const ex=examples.map(e=>Array.isArray(e)?[String(e[0]||""),String(e[1]||"")]:[String(e.en||""),String(e.ko||"")]);
   if(ex.some(e=>!e[0]||!e[1])){box.textContent=(i+1)+"번째 패턴의 영어·한국어 예문을 확인해 주세요.";return}
-  normalized.push({day:start+i,week:Math.ceil((start+i)/5),pattern:String(x.pattern).trim(),meaning:String(x.meaning).trim(),hint:String(x.hint||""),examples:ex,notes:Array.isArray(x.notes)?x.notes:[],practice:Array.isArray(x.practice)?x.practice:[]});
+  normalized.push({day:start+i,week:nextWeek,pattern:String(x.pattern).trim(),meaning:String(x.meaning).trim(),hint:String(x.hint||""),examples:ex,notes:Array.isArray(x.notes)?x.notes:[],practice:Array.isArray(x.practice)?x.practice:[]});
  }
  db.curriculum.push(...normalized);
  db.lessonPacks.push({title:pack.title||"주간 영어 수업",summary:pack.summary||"",grammarNotes:Array.isArray(pack.grammarNotes)?pack.grammarNotes:[],reviewDays:Array.isArray(pack.reviewDays)?pack.reviewDays:[],learnerNotes:pack.learnerNotes||{},importKey,startDay:start,endDay:start+4,addedAt:new Date().toISOString(),publishedBy:auth.currentUser.uid});
@@ -770,13 +772,13 @@ function renderSide(){
  const all=db.curriculum.slice().sort((a,b)=>a.day-b.day),prog=db.learners[learner()].progress;
  const done=all.filter(x=>prog[x.day]?.completed).length;
  $("completedDays").textContent=`완료 ${done} DAY`;$("totalDays").textContent=`등록 ${all.length} DAY`;
- const week=Math.ceil(activeDay()/5),items=all.filter(x=>Math.ceil(x.day/5)===week);
+ const week=findDay(activeDay())?.week||Math.ceil(activeDay()/5),items=all.filter(x=>(x.week||Math.ceil(x.day/5))===week);
  $("weekList").innerHTML=items.length?items.map(x=>`<div class="example"><b>DAY ${x.day} · ${escapeHtml(x.pattern)}</b><small>${escapeHtml(x.meaning)} ${prog[x.day]?.completed?"· 완료":""}</small></div>`).join(""):'<p class="small muted">이번 주 패턴이 없습니다.</p>';
 }
 function renderCurriculum(){
  const all=db.curriculum.slice().sort((a,b)=>a.day-b.day),prog=db.learners[learner()].progress;
  $("curriculumCount").textContent=`${all.length}개 패턴`;
- $("curriculumList").innerHTML=all.map(x=>`<div class="listday ${x.day===activeDay()?"selected":""}"><div class="daybadge">DAY<br>${x.day}</div><div class="grow"><b>${escapeHtml(x.pattern)}</b><small>WEEK ${Math.ceil(x.day/5)} · ${escapeHtml(x.meaning)}</small></div><span class="pill">${prog[x.day]?.completed?"완료":x.day===activeDay()?"학습 중":"예정"}</span><button class="btn secondary" data-pick="${x.day}">학습</button></div>`).join("");
+ $("curriculumList").innerHTML=all.map(x=>`<div class="listday ${x.day===activeDay()?"selected":""}"><div class="daybadge">DAY<br>${x.day}</div><div class="grow"><b>${escapeHtml(x.pattern)}</b><small>WEEK ${x.week||Math.ceil(x.day/5)} · ${escapeHtml(x.meaning)}</small></div><span class="pill">${prog[x.day]?.completed?"완료":x.day===activeDay()?"학습 중":"예정"}</span><button class="btn secondary" data-pick="${x.day}">학습</button></div>`).join("");
  $("curriculumList").querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{db.activeDay[learner()]=Number(b.dataset.pick);saveDB();renderToday();renderSide();setPage("today")});
 }
 $("saveSentences").onclick=()=>{
@@ -943,7 +945,7 @@ try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();cloud=firebase.f
   personalUnsub=null;sharedUnsub=null;lessonPacksUnsub=null;
   $("learnerControls").style.display="none";$("dailyAssignmentCard").classList.add("hidden");
   $("teacherStatsSection").classList.remove("hidden");$("teacherSubmissionCard").classList.remove("hidden");
-  if(user){$("authGate").style.display="none";startCloudSession(user,sessionToken)}
+  if(user){startCloudSession(user,sessionToken)}
   else{
    $("authGate").style.display="flex";$("logoutBtn").style.display="none";
    $("teacherTab").classList.add("hidden");$("assignmentTab").classList.add("hidden");
