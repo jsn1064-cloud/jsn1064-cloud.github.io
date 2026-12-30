@@ -815,14 +815,14 @@ function renderToday(){
  $("personalTitle").textContent=learner()+"의 학습 현황";
 }
 function renderSide(){
- const all=db.curriculum.slice().sort((a,b)=>b.day-a.day),prog=db.learners[learner()].progress;
+ const all=db.curriculum.slice().sort((a,b)=>a.day-b.day),prog=db.learners[learner()].progress;
  const done=all.filter(x=>prog[x.day]?.completed).length;
  $("completedDays").textContent=`완료 ${done} DAY`;$("totalDays").textContent=`등록 ${all.length} DAY`;
  const week=findDay(activeDay())?.week||Math.ceil(activeDay()/5),items=all.filter(x=>(x.week||Math.ceil(x.day/5))===week);
  $("weekList").innerHTML=items.length?items.map(x=>`<div class="example"><b>DAY ${x.day} · ${escapeHtml(x.pattern)}</b><small>${escapeHtml(x.meaning)} ${prog[x.day]?.completed?"· 완료":""}</small></div>`).join(""):'<p class="small muted">이번 주 패턴이 없습니다.</p>';
 }
 function renderCurriculum(){
- const all=db.curriculum.slice().sort((a,b)=>a.day-b.day),prog=db.learners[learner()].progress;
+ const all=db.curriculum.slice().sort((a,b)=>b.day-a.day),prog=db.learners[learner()].progress;
  $("curriculumCount").textContent=`${all.length}개 패턴`;
  $("curriculumList").innerHTML=all.map(x=>`<div class="listday ${x.day===activeDay()?"selected":""}"><div class="daybadge">DAY<br>${x.day}</div><div class="grow"><b>${escapeHtml(x.pattern)}</b><small>WEEK ${x.week||Math.ceil(x.day/5)} · ${escapeHtml(x.meaning)}</small></div><span class="pill">${prog[x.day]?.completed?"완료":x.day===activeDay()?"학습 중":"예정"}</span><button class="btn secondary" data-pick="${x.day}">학습</button></div>`).join("");
  $("curriculumList").querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{db.activeDay[learner()]=Number(b.dataset.pick);saveDB();renderToday();renderSide();setPage("today")});
