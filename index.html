@@ -310,6 +310,11 @@ async function startCloudSession(user){
   if(signedRole==="teacher")signedLearner=null;
   $("authGate").style.display="none";$("logoutBtn").style.display="inline-block";
   $("teacherTab").classList.toggle("hidden",signedRole!=="teacher");
+  $("assignmentTab").classList.toggle("hidden",signedRole!=="learner");
+  document.querySelectorAll("[data-page]").forEach(b=>{
+   const p=b.dataset.page;
+   b.classList.toggle("hidden",signedRole==="teacher"?p!=="teacher":signedRole==="learner"?p==="teacher":true);
+  });
   $("learner").disabled=true;
   if(signedRole==="learner"){$("learner").value=signedLearner;setCloudStatus("학습 기록 연결 중…")}
   else {setCloudStatus("선생님 계정 연결 중…");setPage("teacher");}
@@ -710,8 +715,8 @@ renderAll();
 try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();cloud=firebase.firestore();cloud.settings({ignoreUndefinedProperties:true});
  $("loginBtn").onclick=async()=>{const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||!password){showAuthMessage("이메일과 비밀번호를 입력해 주세요.");return}$("loginBtn").disabled=true;try{await auth.signInWithEmailAndPassword(email,password)}catch(e){showAuthMessage("로그인에 실패했습니다. 이메일과 비밀번호를 확인해 주세요. ("+e.message+")")}finally{$("loginBtn").disabled=false}};
  $("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginBtn").click()});
- $("logoutBtn").onclick=async()=>{cloudReady=false;signedRole=null;signedLearner=null;$("teacherTab").classList.add("hidden");await auth.signOut();$("logoutBtn").style.display="none"};
- auth.onAuthStateChanged(user=>{cloudReady=false;signedRole=null;if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();if(user)startCloudSession(user);else{$("authGate").style.display="flex";$("logoutBtn").style.display="none";$("teacherTab").classList.add("hidden");$("learner").disabled=true;setCloudStatus("로그인 필요")}});
+ $("logoutBtn").onclick=async()=>{cloudReady=false;signedRole=null;signedLearner=null;$("teacherTab").classList.add("hidden");$("assignmentTab").classList.add("hidden");document.querySelectorAll("[data-page]").forEach(b=>b.classList.add("hidden"));await auth.signOut();$("logoutBtn").style.display="none"};
+ auth.onAuthStateChanged(user=>{cloudReady=false;signedRole=null;if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();if(user)startCloudSession(user);else{$("authGate").style.display="flex";$("logoutBtn").style.display="none";$("teacherTab").classList.add("hidden");$("assignmentTab").classList.add("hidden");document.querySelectorAll("[data-page]").forEach(b=>b.classList.add("hidden"));$("learner").disabled=true;setCloudStatus("로그인 필요")}});
 }catch(e){console.error(e);showAuthMessage("Firebase 초기화에 실패했습니다. 인터넷 연결을 확인해 주세요.")}
 
 </script>
