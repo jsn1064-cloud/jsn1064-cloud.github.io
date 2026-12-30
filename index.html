@@ -216,7 +216,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
    <hr>
 
    <h3>① 주간 DAY 커리큘럼 등록</h3>
-   <p class="small muted">ChatGPT가 만든 주간 JSON(패턴 5개)을 붙여 넣고 게시하면, DAY 번호가 자동으로 이어지고 학습자 DAY 커리큘럼에 카드로 추가됩니다. 게시 전에는 학습자에게 공개되지 않습니다.</p>
+   <p class="small muted">수업 내용을 그대로 붙여 넣으면 앱이 패턴 5개와 예문을 자동으로 정리합니다. 확인 후 한 번만 눌러 게시하면 DAY 번호가 자동으로 이어집니다.</p>
    <label for="teacherWeeklyText"><b>이번 주 수업 내용 붙여 넣기</b></label>
    <p class="small muted">DAY 번호와 요일, 패턴, 뜻, 예문이 포함된 수업 내용을 그대로 붙여 넣으세요. 복습 안내는 자동으로 건너뛰고 신규 패턴 5개를 찾아냅니다. DAY 안에 표현이 두 개 있으면 한 카드로 묶습니다.</p>
    <textarea id="teacherWeeklyText" class="field" rows="12" placeholder="12) 화
@@ -230,7 +230,7 @@ I'm worried about ~ (~가 걱정돼)
 일상: I'm worried about my health. (나 건강이 걱정돼.)
 여행: I'm worried about the weather. (나 날씨가 걱정돼.)
 직장: I'm worried about the meeting. (나 회의가 걱정돼.)"></textarea>
-   <div class="row"><button class="btn" id="publishWeeklyPack">내용 확인 후 게시</button><button class="btn secondary" id="teacherJsonToggle" type="button">JSON 직접 입력 (고급)</button></div>
+   <div class="row"><button class="btn" id="publishWeeklyPack">간편 등록 및 게시</button><button class="btn secondary" id="teacherJsonToggle" type="button">JSON 직접 입력 (고급)</button></div>
    <div id="teacherJsonAdvanced" class="hidden">
     <label for="teacherWeeklyJson">JSON 직접 입력</label>
     <textarea id="teacherWeeklyJson" class="field" rows="8" placeholder='{"title":"주간 영어 수업","patterns":[{"pattern":"I am ...","meaning":"...","examples":[{"en":"...","ko":"..."},{"en":"...","ko":"..."},{"en":"...","ko":"..."}]}]}'></textarea>
@@ -545,7 +545,7 @@ function publishTeacherWeeklyPack(){
   const x=pack.patterns[i],examples=Array.isArray(x.examples)?x.examples:[];
   if(!x||!String(x.pattern||"").trim()||!String(x.meaning||"").trim()||examples.length<3){box.textContent=(i+1)+"번째 패턴에 pattern, meaning, 예문 3개가 필요합니다.";return}
   const ex=examples.map(e=>Array.isArray(e)?[String(e[0]||""),String(e[1]||"")]:[String(e.en||""),String(e.ko||"")]);
-  if(ex.some(e=>!e[0])){box.textContent=(i+1)+"번째 패턴의 영어 예문 3개를 확인해 주세요.";return}
+  if(ex.some(e=>!e[0]||!e[1])){box.textContent=(i+1)+"번째 패턴의 영어·한국어 예문을 확인해 주세요.";return}
   normalized.push({day:start+i,week:Math.ceil((start+i)/5),pattern:String(x.pattern).trim(),meaning:String(x.meaning).trim(),hint:String(x.hint||""),examples:ex,notes:Array.isArray(x.notes)?x.notes:[],practice:Array.isArray(x.practice)?x.practice:[]});
  }
  db.curriculum.push(...normalized);
