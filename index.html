@@ -130,6 +130,13 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
     <div class="row"><button class="btn secondary" id="copyBtn" disabled>문장 복사하기</button><button class="btn green" id="completeBtn" disabled>오늘 학습 완료</button></div>
     <span id="copyStatus" class="small muted"></span>
    </div>
+   <div class="card" id="dailyAssignmentCard">
+    <div class="step"><span>6</span><b>오늘의 대표 문장 제출</b></div>
+    <p class="small muted">오늘 만든 문장 중 가장 마음에 드는 한 문장을 선생님께 제출하세요. 제출 후에는 과제·첨삭 메뉴에서 확인할 수 있습니다.</p>
+    <textarea id="dailyAssignmentText" class="field" rows="3" placeholder="오늘의 대표 영어 문장을 입력하세요."></textarea>
+    <button class="btn" id="submitDailyAssignment">오늘 과제 제출하기</button>
+    <div id="dailyAssignmentMessage" class="feedback hidden"></div>
+   </div>
   </div>
   <aside>
    <div class="card"><h2 id="personalTitle">CALEB의 학습 현황</h2><div class="stat" id="progressNum">0%</div><div class="progress"><i id="progressBar"></i></div><p class="small muted" id="progressLabel">오늘의 문장을 만들어 보세요.</p><div class="row" style="margin-top:12px"><span class="pill" id="completedDays">완료 0 DAY</span><span class="pill" id="totalDays">등록 5 DAY</span></div></div>
@@ -195,14 +202,8 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
  </section>
  <section id="assignments" class="hidden">
   <div class="card">
-   <h2>과제 제출</h2>
-   <p class="small muted">영어 수업이나 주간 학습에서 만든 문장을 선생님께 제출하세요. 첨삭을 받은 뒤 수정하여 다시 제출할 수 있습니다.</p>
-   <label>제출할 문장</label><textarea id="assignmentText" class="field" rows="4" placeholder="Write your sentence here."></textarea>
-   <button class="btn" id="submitAssignment">선생님께 제출하기</button>
-   <div id="assignmentMessage" class="feedback hidden"></div>
-  </div>
-  <div class="card">
-   <h3>나의 제출 및 첨삭</h3>
+   <h2>나의 제출 및 첨삭</h2>
+   <p class="small muted">오늘 학습에서 제출한 문장과 선생님의 첨삭, 수정 이력을 확인합니다.</p>
    <div id="mySubmissionList" class="small muted">제출 기록을 불러오는 중입니다.</div>
   </div>
  </section>
@@ -210,10 +211,12 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
   <div class="card">
    <h2>선생님 대시보드</h2>
    <p class="small muted">학습자료를 작성하고 게시하며 CALEB와 ESTHER의 제출 문장을 첨삭합니다.</p>
-   <h3>학습자 학습 현황</h3>
-   <p class="small muted">등록된 학습자 계정의 DAY 진행 상황, 제출 과제와 첨삭 현황입니다.</p>
-   <div id="teacherLearnerStats" class="small muted">학습 현황을 불러오는 중입니다.</div>
-   <hr>
+   <div id="teacherStatsSection">
+    <h3>학습자 학습 현황</h3>
+    <p class="small muted">등록된 학습자 계정의 DAY 진행 상황, 제출 과제와 첨삭 현황입니다.</p>
+    <div id="teacherLearnerStats" class="small muted">학습 현황을 불러오는 중입니다.</div>
+    <hr>
+   </div>
 
    <h3>① 주간 DAY 커리큘럼 등록</h3>
    <p class="small muted">수업 내용을 그대로 붙여 넣으면 앱이 패턴 5개와 예문을 자동으로 정리합니다. 확인 후 한 번만 눌러 게시하면 DAY 번호가 자동으로 이어집니다.</p>
@@ -246,7 +249,7 @@ I'm worried about ~ (~가 걱정돼)
    <div class="row"><button class="btn secondary" id="saveLessonDraft">작성 중으로 저장</button><button class="btn" id="publishLesson">게시하기</button></div>
    <div id="teacherLessonFeedback" class="feedback hidden"></div>
   </div>
-  <div class="card">
+  <div class="card" id="teacherSubmissionCard">
    <h3>② 제출 문장 검토 및 첨삭</h3>
    <div id="teacherSubmissionList" class="small muted">제출 문장을 불러오는 중입니다.</div>
   </div>
@@ -285,7 +288,7 @@ function freshData(){
 }
 let db;
 const firebaseConfig={apiKey:"AIzaSyCLdK__2otw7i58w40opzhPq8oUcGD4wdU",authDomain:"my-english-journey-78f79.firebaseapp.com",projectId:"my-english-journey-78f79",storageBucket:"my-english-journey-78f79.firebasestorage.app",messagingSenderId:"362350661459",appId:"1:362350661459:web:bc6447fd985bf67fd6dba6",measurementId:"G-D68ZWG0D1X"};
-let auth, cloud, signedLearner=null, signedRole=null, cloudReady=false, cloudTimer=null, personalUnsub=null, sharedUnsub=null, applyingRemote=false;
+let auth, cloud, signedLearner=null, signedRole=null, canManageCurriculum=false, cloudReady=false, cloudTimer=null, personalUnsub=null, sharedUnsub=null, lessonPacksUnsub=null, authSessionSeq=0, applyingRemote=false;
 function setCloudStatus(msg){const el=$("cloudStatus");if(el)el.textContent=msg}
 function showAuthMessage(msg){const el=$("authMessage");el.style.display="block";el.textContent=msg}
 // Firestore는 배열 안에 배열을 직접 넣을 수 없으므로 저장 시 배열을 표식 객체로 감싸고,
@@ -321,21 +324,25 @@ function decodeFirestore(value){
  return value;
 }
 function personalPayload(name){const x=db.learners[name]||{progress:{},corrections:[],chatHistory:[]};return encodeFirestore({learner:name,progress:x.progress||{},corrections:x.corrections||[],chatHistory:x.chatHistory||[],activeDay:db.activeDay[name]||nextDayFor(name)})}
-function sharedPayload(){return encodeFirestore({curriculum:db.curriculum||seed,lessonPacks:db.lessonPacks||[],lessonNotes:db.lessonNotes||LESSON_NOTES_SEED})}
+function sharedPayload(){return encodeFirestore({curriculum:db.curriculum||seed,lessonNotes:db.lessonNotes||LESSON_NOTES_SEED})}
+function sharedLessonPacksPayload(){return encodeFirestore({lessonPacks:db.lessonPacks||[]})}
+function applyLessonPacks(raw){if(!raw)return;const data=decodeFirestore(raw);applyingRemote=true;if(Array.isArray(data.lessonPacks))db.lessonPacks=data.lessonPacks;localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderLessonHistory()}
 function queueCloudSave(){
  if(!cloudReady||applyingRemote||!auth.currentUser)return;
- const uid=auth.currentUser.uid,role=signedRole,name=signedLearner;
+ const uid=auth.currentUser.uid,role=signedRole,name=signedLearner,canManage=canManageCurriculum;
  if(role!=="teacher"&&!(role==="learner"&&name))return;
  clearTimeout(cloudTimer);
  cloudTimer=setTimeout(async()=>{
   if(!cloudReady||!auth.currentUser||auth.currentUser.uid!==uid||signedRole!==role)return;
   try{
    setCloudStatus("동기화 중…");
-   if(role==="learner"){
-    await cloud.collection("users").doc(uid).collection("private").doc("appData").set(personalPayload(name));
-   }else{
-    await cloud.collection("shared").doc("curriculum").set(sharedPayload());
+   const writes=[];
+   if(role==="learner")writes.push(cloud.collection("users").doc(uid).collection("private").doc("appData").set(personalPayload(name)));
+   if(role==="teacher"||canManage){
+    writes.push(cloud.collection("shared").doc("curriculum").set(sharedPayload()));
+    writes.push(cloud.collection("shared").doc("lessonPacks").set(sharedLessonPacksPayload()));
    }
+   await Promise.all(writes);
    setCloudStatus("클라우드 동기화 완료");
   }catch(e){console.error(e);setCloudStatus("동기화 오류 · 인터넷 확인")}
  },700);
@@ -343,7 +350,7 @@ function queueCloudSave(){
 function saveDB(){localStorage.setItem(STORE,JSON.stringify(db));queueCloudSave()}
 function renderAll(){renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory();renderLessonNotes()}
 function applyPersonal(raw){if(!raw||!signedLearner)return;const data=decodeFirestore(raw);applyingRemote=true;db.learners[signedLearner]={progress:data.progress||{},corrections:data.corrections||[],chatHistory:data.chatHistory||[]};db.activeDay[signedLearner]=Number(data.activeDay||nextDayFor(signedLearner));localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
-function applyShared(raw){if(!raw)return;const data=decodeFirestore(raw);applyingRemote=true;if(Array.isArray(data.curriculum)&&data.curriculum.length)db.curriculum=data.curriculum;if(Array.isArray(data.lessonPacks))db.lessonPacks=data.lessonPacks;if(Array.isArray(data.lessonNotes)&&data.lessonNotes.length)db.lessonNotes=data.lessonNotes;localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
+function applyShared(raw){if(!raw)return;const data=decodeFirestore(raw);applyingRemote=true;if(Array.isArray(data.curriculum)&&data.curriculum.length)db.curriculum=data.curriculum;if(Array.isArray(data.lessonNotes)&&data.lessonNotes.length)db.lessonNotes=data.lessonNotes;localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
 async function startCloudSession(user){
  try{
   const roleSnap=await cloud.collection("userRoles").doc(user.uid).get();
