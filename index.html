@@ -340,7 +340,7 @@ async function startCloudSession(user){
   $("learner").disabled=true;
   $("learnerControls").style.display=signedRole==="learner"?"flex":"none";
   if(signedRole==="learner"){$("learner").value=signedLearner;setCloudStatus("학습 기록 연결 중…")}
-  else {setCloudStatus("선생님 계정 연결 중…");setPage("teacher");}
+  else {setCloudStatus("선생님 계정 연결 중…");}
   const sharedRef=cloud.collection("shared").doc("curriculum");
   if(signedRole==="learner"){
    const personalRef=cloud.collection("users").doc(user.uid).collection("private").doc("appData");
@@ -355,7 +355,7 @@ async function startCloudSession(user){
   } else {
    const sharedSnap=await sharedRef.get();
    if(sharedSnap.exists)applyShared(sharedSnap.data());
-   cloudReady=true;await renderTeacherDashboard();setCloudStatus("선생님 대시보드 연결 완료");
+   cloudReady=true;setPage("teacher");setCloudStatus("선생님 대시보드 연결 완료");
   }
  }catch(e){console.error(e);cloudReady=false;setCloudStatus("클라우드 연결 실패");$("authGate").style.display="flex";showAuthMessage("계정 역할 또는 Firestore 접근을 확인해 주세요. ("+e.message+")")}
 }
