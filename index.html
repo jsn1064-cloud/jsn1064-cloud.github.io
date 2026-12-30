@@ -130,6 +130,13 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
     <div class="row"><button class="btn secondary" id="copyBtn" disabled>문장 복사하기</button><button class="btn green" id="completeBtn" disabled>오늘 학습 완료</button></div>
     <span id="copyStatus" class="small muted"></span>
    </div>
+   <div class="card" id="dailyAssignmentCard">
+    <div class="step"><span>6</span><b>오늘의 대표 문장 제출</b></div>
+    <p class="small muted">오늘 만든 문장 중 가장 마음에 드는 한 문장을 선생님께 제출하세요. 제출한 문장은 과제·첨삭 메뉴에서도 확인할 수 있습니다.</p>
+    <textarea id="dailyAssignmentText" class="field" rows="3" placeholder="오늘의 대표 영어 문장을 입력하세요."></textarea>
+    <button class="btn" id="submitDailyAssignment">오늘 과제 제출하기</button>
+    <div id="dailyAssignmentMessage" class="feedback hidden"></div>
+   </div>
   </div>
   <aside>
    <div class="card"><h2 id="personalTitle">CALEB의 학습 현황</h2><div class="stat" id="progressNum">0%</div><div class="progress"><i id="progressBar"></i></div><p class="small muted" id="progressLabel">오늘의 문장을 만들어 보세요.</p><div class="row" style="margin-top:12px"><span class="pill" id="completedDays">완료 0 DAY</span><span class="pill" id="totalDays">등록 5 DAY</span></div></div>
@@ -269,7 +276,7 @@ function freshData(){
 }
 let db;
 const firebaseConfig={apiKey:"AIzaSyCLdK__2otw7i58w40opzhPq8oUcGD4wdU",authDomain:"my-english-journey-78f79.firebaseapp.com",projectId:"my-english-journey-78f79",storageBucket:"my-english-journey-78f79.firebasestorage.app",messagingSenderId:"362350661459",appId:"1:362350661459:web:bc6447fd985bf67fd6dba6",measurementId:"G-D68ZWG0D1X"};
-let auth, cloud, signedLearner=null, signedRole=null, cloudReady=false, cloudTimer=null, personalUnsub=null, sharedUnsub=null, applyingRemote=false;
+let auth, cloud, signedLearner=null, signedRole=null, cloudReady=false, cloudTimer=null, personalUnsub=null, sharedUnsub=null, lessonPacksUnsub=null, applyingRemote=false;
 function setCloudStatus(msg){const el=$("cloudStatus");if(el)el.textContent=msg}
 function showAuthMessage(msg){const el=$("authMessage");el.style.display="block";el.textContent=msg}
 // Firestore는 배열 안에 배열을 직접 넣을 수 없으므로 저장 시 배열을 표식 객체로 감싸고,
@@ -305,7 +312,9 @@ function decodeFirestore(value){
  return value;
 }
 function personalPayload(name){const x=db.learners[name]||{progress:{},corrections:[],chatHistory:[]};return encodeFirestore({learner:name,progress:x.progress||{},corrections:x.corrections||[],chatHistory:x.chatHistory||[],activeDay:db.activeDay[name]||nextDayFor(name)})}
-function sharedPayload(){return encodeFirestore({curriculum:db.curriculum||seed,lessonPacks:db.lessonPacks||[],lessonNotes:db.lessonNotes||LESSON_NOTES_SEED})}
+function sharedPayload(){return encodeFirestore({curriculum:db.curriculum||seed,lessonNotes:db.lessonNotes||LESSON_NOTES_SEED})}
+function sharedLessonPacksPayload(){return encodeFirestore({lessonPacks:db.lessonPacks||[]})}
+function applyLessonPacks(raw){if(!raw)return;const data=decodeFirestore(raw);applyingRemote=true;if(Array.isArray(data.lessonPacks))db.lessonPacks=data.lessonPacks;localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderLessonHistory()}
 function queueCloudSave(){
  if(!cloudReady||applyingRemote||!auth.currentUser)return;
  const uid=auth.currentUser.uid,role=signedRole,name=signedLearner;
@@ -318,7 +327,7 @@ function queueCloudSave(){
    if(role==="learner"){
     await cloud.collection("users").doc(uid).collection("private").doc("appData").set(personalPayload(name));
    }else{
-    await cloud.collection("shared").doc("curriculum").set(sharedPayload());
+    await Promise.all([cloud.collection("shared").doc("curriculum").set(sharedPayload()),cloud.collection("shared").doc("lessonPacks").set(sharedLessonPacksPayload())]);
    }
    setCloudStatus("클라우드 동기화 완료");
   }catch(e){console.error(e);setCloudStatus("동기화 오류 · 인터넷 확인")}
@@ -339,7 +348,8 @@ async function startCloudSession(user){
   signedLearner=email==="jsn1064@gmail.com"?"CALEB":email==="gawaimy78@gmail.com"?"ESTHER":null;
   if(signedRole==="learner"&&!signedLearner){await auth.signOut();showAuthMessage("등록된 학습자 이메일이 아닙니다.");return}
   if(signedRole==="teacher")signedLearner=null;
-  $("authGate").style.display="none";$("logoutBtn").style.display="inline-block";
+  $("authGate").style.display="none";
+  $("dailyAssignmentCard").classList.toggle("hidden",signedRole!=="learner");$("logoutBtn").style.display="inline-block";
   $("teacherTab").classList.toggle("hidden",signedRole!=="teacher");
   $("assignmentTab").classList.toggle("hidden",signedRole!=="learner");
   document.querySelectorAll("[data-page]").forEach(b=>{
@@ -348,23 +358,28 @@ async function startCloudSession(user){
   });
   $("learner").disabled=true;
   $("learnerControls").style.display=signedRole==="learner"?"flex":"none";
-  if(signedRole==="learner"){$("learner").value=signedLearner;setCloudStatus("학습 기록 연결 중…")}
+  if(signedRole==="learner"){$("learner").value=signedLearner;setCloudStatus("학습 기록 연결 중…");$("dailyAssignmentText").value="";$("dailyAssignmentMessage").classList.add("hidden")}
   else {setCloudStatus("선생님 계정 연결 중…");}
   const sharedRef=cloud.collection("shared").doc("curriculum");
+  const lessonPacksRef=cloud.collection("shared").doc("lessonPacks");
   if(signedRole==="learner"){
    const personalRef=cloud.collection("users").doc(user.uid).collection("private").doc("appData");
-   const [personalSnap,sharedSnap]=await Promise.all([personalRef.get(),sharedRef.get()]);
+   const [personalSnap,sharedSnap,packsSnap]=await Promise.all([personalRef.get(),sharedRef.get(),lessonPacksRef.get()]);
    if(sharedSnap.exists)applyShared(sharedSnap.data());
+   if(packsSnap.exists)applyLessonPacks(packsSnap.data());
    if(personalSnap.exists)applyPersonal(personalSnap.data());
    else await personalRef.set(personalPayload(signedLearner));
    cloudReady=true;renderAll();setCloudStatus("클라우드 동기화 완료");
-   if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();
+   if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();if(lessonPacksUnsub)lessonPacksUnsub();
    personalUnsub=personalRef.onSnapshot(x=>{if(x.exists&&cloudReady)applyPersonal(x.data())},e=>{console.error(e);setCloudStatus("개인 기록 연결 오류")});
    sharedUnsub=sharedRef.onSnapshot(x=>{if(x.exists&&cloudReady)applyShared(x.data())},e=>{console.error(e);setCloudStatus("공통 자료 연결 오류")});
+   lessonPacksUnsub=lessonPacksRef.onSnapshot(x=>{if(x.exists&&cloudReady)applyLessonPacks(x.data())},e=>{console.error(e);setCloudStatus("주간 수업 자료 연결 오류")});
+   setPage("today");renderAll();
   } else {
-   const sharedSnap=await sharedRef.get();
+   const [sharedSnap,packsSnap]=await Promise.all([sharedRef.get(),lessonPacksRef.get()]);
    if(sharedSnap.exists)applyShared(sharedSnap.data());
-   cloudReady=true;setPage("teacher");setCloudStatus("선생님 대시보드 연결 완료");
+   if(packsSnap.exists)applyLessonPacks(packsSnap.data());
+   cloudReady=true;setPage("teacher");renderAll();setCloudStatus("선생님 대시보드 연결 완료");
   }
  }catch(e){console.error(e);cloudReady=false;setCloudStatus("클라우드 연결 실패");$("authGate").style.display="flex";showAuthMessage("계정 역할 또는 Firestore 접근을 확인해 주세요. ("+e.message+")")}
 }
@@ -376,6 +391,17 @@ async function submitLearnerAssignment(){
  await cloud.collection("submissionHistory").add({learnerUid:auth.currentUser.uid,actorUid:auth.currentUser.uid,event:"submitted",text:textValue,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
  $("assignmentText").value="";$("assignmentMessage").classList.remove("hidden");$("assignmentMessage").textContent="선생님께 제출했습니다.";await renderMyAssignments();
 }
+async function submitDailyAssignment(){
+ if(signedRole!=="learner"||!auth.currentUser)return;
+ const textValue=$("dailyAssignmentText").value.trim();
+ const msg=$("dailyAssignmentMessage");msg.classList.remove("hidden");
+ if(!textValue){msg.textContent="오늘의 대표 문장을 입력해 주세요.";return}
+ const day=activeDay(),item=findDay(day);
+ const ref=await cloud.collection("submissions").add({learnerUid:auth.currentUser.uid,learnerName:signedLearner,text:textValue,status:"submitted",revision:1,source:"daily_practice",day,pattern:item?.pattern||"",createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+ await cloud.collection("submissionHistory").add({submissionId:ref.id,learnerUid:auth.currentUser.uid,actorUid:auth.currentUser.uid,event:"submitted",text:textValue,source:"daily_practice",day,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+ $("dailyAssignmentText").value="";msg.textContent=`DAY ${day} 대표 문장을 선생님께 제출했습니다.`;await renderMyAssignments();
+}
+$("submitDailyAssignment").onclick=()=>submitDailyAssignment().catch(e=>{const m=$("dailyAssignmentMessage");m.classList.remove("hidden");m.textContent="제출하지 못했습니다: "+e.message});
 async function renderMyAssignments(){
  if(signedRole!=="learner"||!auth.currentUser)return;
  const box=$("mySubmissionList");box.textContent="제출 기록을 불러오는 중입니다.";
@@ -801,7 +827,9 @@ try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();cloud=firebase.f
  $("loginBtn").onclick=async()=>{const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||!password){showAuthMessage("이메일과 비밀번호를 입력해 주세요.");return}$("loginBtn").disabled=true;try{await auth.signInWithEmailAndPassword(email,password)}catch(e){showAuthMessage("로그인에 실패했습니다. 이메일과 비밀번호를 확인해 주세요. ("+e.message+")")}finally{$("loginBtn").disabled=false}};
  $("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginBtn").click()});
  $("logoutBtn").onclick=async()=>{cloudReady=false;signedRole=null;signedLearner=null;$("teacherTab").classList.add("hidden");$("assignmentTab").classList.add("hidden");document.querySelectorAll("[data-page]").forEach(b=>b.classList.add("hidden"));await auth.signOut();$("logoutBtn").style.display="none"};
- auth.onAuthStateChanged(user=>{cloudReady=false;signedRole=null;if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();if(user)startCloudSession(user);else{$("authGate").style.display="flex";$("logoutBtn").style.display="none";$("teacherTab").classList.add("hidden");$("assignmentTab").classList.add("hidden");document.querySelectorAll("[data-page]").forEach(b=>b.classList.add("hidden"));$("learner").disabled=true;setCloudStatus("로그인 필요")}});
+ auth.onAuthStateChanged(user=>{cloudReady=false;signedRole=null;if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();if(lessonPacksUnsub)lessonPacksUnsub();
+  signedLearner=null;document.getElementById("assignmentText").value="";document.getElementById("dailyAssignmentText").value="";
+  if(user)startCloudSession(user);else{$("authGate").style.display="flex";$("logoutBtn").style.display="none";$("teacherTab").classList.add("hidden");$("assignmentTab").classList.add("hidden");document.querySelectorAll("[data-page]").forEach(b=>b.classList.add("hidden"));$("learner").disabled=true;setCloudStatus("로그인 필요")}});
 }catch(e){console.error(e);showAuthMessage("Firebase 초기화에 실패했습니다. 인터넷 연결을 확인해 주세요.")}
 
 </script>
