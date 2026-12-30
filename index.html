@@ -422,6 +422,7 @@ function setPage(page){
  if(page==="lesson")renderLessonHistory();
  if(page==="notes")renderLessonNotes();
  if(page==="history")renderHistory();
+ if(page==="teacher")renderTeacherDashboard();
 }
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
 $("goCurriculum").onclick=()=>setPage("curriculum");
