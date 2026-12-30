@@ -26,10 +26,13 @@ service cloud.firestore {
       allow create, update, delete: if isLearner() && request.auth.uid == userId;
     }
 
-    // Legacy V0.8 payload is read-only to learners during migration.
+    // Compatibility bridge for a coordinated rollout:
+    // V0.8 learners still write shared/curriculum. Keep that existing
+    // permission until the V0.9 client is live and verified. Then tighten
+    // writes to isTeacher() in the follow-up hardening change.
     match /shared/{documentId} {
       allow read: if isApprovedUser();
-      allow create, update, delete: if isTeacher();
+      allow create, update, delete: if isTeacher() || isLearner();
     }
 
     match /lessonDrafts/{draftId} {
