@@ -1,4 +1,4 @@
-const CACHE_NAME = "my-english-journey-v092";
+const CACHE_NAME = "my-english-journey-v093";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest"];
 
 self.addEventListener("install", event => {
