@@ -89,6 +89,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
   <button class="tab" data-page="lesson">주간 수업 업데이트</button>
   <button class="tab" data-page="notes">영어 수업 노트</button>
   <button class="tab" data-page="history">학습 기록·백업</button>
+  <button class="tab" data-page="assignments" id="assignmentTab">과제·첨삭</button>
   <button class="tab hidden" data-page="teacher" id="teacherTab">선생님 대시보드</button>
  </div>
 
@@ -185,6 +186,19 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
    <h2>앱 사용 및 데이터 안내</h2>
    <p class="small">• 학습자는 <b>CALEB</b>와 <b>ESTHER</b>로 구분됩니다.<br>• 두 사람의 문장과 DAY 완료 기록은 각각 저장됩니다.<br>• 공통 커리큘럼은 두 사람에게 함께 적용됩니다.<br>• AI 문장 교정과 실제 회화 연습은 ChatGPT 대화에서 진행합니다. 수업 분석 결과는 JSON으로 앱에 가져옵니다.<br>• 로그인한 계정의 개인 학습 기록과 공통 커리큘럼은 Firestore를 통해 기기 간 동기화됩니다. 인터넷 연결이 필요합니다.</p>
    <p class="footer-note">수업 녹취 분석은 계속 ChatGPT에서 진행하고, 생성된 JSON을 가져오면 공통 커리큘럼이 클라우드에 반영됩니다.</p>
+  </div>
+ </section>
+ <section id="assignments" class="hidden">
+  <div class="card">
+   <h2>과제 제출</h2>
+   <p class="small muted">영어 수업이나 주간 학습에서 만든 문장을 선생님께 제출하세요. 첨삭을 받은 뒤 수정하여 다시 제출할 수 있습니다.</p>
+   <label>제출할 문장</label><textarea id="assignmentText" class="field" rows="4" placeholder="Write your sentence here."></textarea>
+   <button class="btn" id="submitAssignment">선생님께 제출하기</button>
+   <div id="assignmentMessage" class="feedback hidden"></div>
+  </div>
+  <div class="card">
+   <h3>나의 제출 및 첨삭</h3>
+   <div id="mySubmissionList" class="small muted">제출 기록을 불러오는 중입니다.</div>
   </div>
  </section>
  <section id="teacher" class="hidden">
@@ -310,6 +324,39 @@ async function startCloudSession(user){
   }
  }catch(e){console.error(e);cloudReady=false;setCloudStatus("클라우드 연결 실패");$("authGate").style.display="flex";showAuthMessage("계정 역할 또는 Firestore 접근을 확인해 주세요. ("+e.message+")")}
 }
+async function submitLearnerAssignment(){
+ if(signedRole!=="learner"||!auth.currentUser)return;
+ const textValue=$("assignmentText").value.trim();
+ if(!textValue){$("assignmentMessage").classList.remove("hidden");$("assignmentMessage").textContent="문장을 입력해 주세요.";return}
+ await cloud.collection("submissions").add({learnerUid:auth.currentUser.uid,learnerName:signedLearner,text:textValue,status:"submitted",revision:1,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+ await cloud.collection("submissionHistory").add({learnerUid:auth.currentUser.uid,actorUid:auth.currentUser.uid,event:"submitted",text:textValue,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+ $("assignmentText").value="";$("assignmentMessage").classList.remove("hidden");$("assignmentMessage").textContent="선생님께 제출했습니다.";await renderMyAssignments();
+}
+async function renderMyAssignments(){
+ if(signedRole!=="learner"||!auth.currentUser)return;
+ const box=$("mySubmissionList");box.textContent="제출 기록을 불러오는 중입니다.";
+ try{
+  const [subSnap,feedSnap]=await Promise.all([
+   cloud.collection("submissions").where("learnerUid","==",auth.currentUser.uid).get(),
+   cloud.collection("feedback").where("learnerUid","==",auth.currentUser.uid).get()
+  ]);
+  box.innerHTML="";
+  const feedbackBySubmission={};feedSnap.forEach(x=>{const d=x.data();feedbackBySubmission[d.submissionId]=d});
+  if(subSnap.empty){box.textContent="아직 제출한 문장이 없습니다.";return}
+  const docs=[];subSnap.forEach(x=>docs.push({id:x.id,data:x.data()}));docs.sort((a,b)=>(b.data.updatedAt?.seconds||0)-(a.data.updatedAt?.seconds||0));
+  for(const item of docs){
+   const d=item.data,fb=feedbackBySubmission[item.id],card=document.createElement("div");card.className="example";
+   const safe=x=>String(x||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+   card.innerHTML="<b>"+safe(d.status)+"</b><p><b>내 문장:</b> "+safe(d.text)+"</p>";
+   if(fb)card.innerHTML+="<p><b>수정 문장:</b> "+safe(fb.correctedText)+"</p><p><b>수정 이유:</b> "+safe(fb.reason)+"</p><p><b>선생님 코멘트:</b> "+safe(fb.teacherComment)+"</p>";
+   const edit=document.createElement("textarea");edit.className="field";edit.rows=2;edit.placeholder="첨삭을 반영해 수정한 문장을 입력하세요.";edit.value=d.text;
+   const btn=document.createElement("button");btn.className="btn secondary";btn.textContent="수정 문장 재제출";
+   btn.onclick=async()=>{const next=edit.value.trim();if(!next)return;await cloud.collection("submissions").doc(item.id).update({text:next,status:"resubmitted",revision:Number(d.revision||1)+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});await cloud.collection("submissionHistory").add({submissionId:item.id,learnerUid:auth.currentUser.uid,actorUid:auth.currentUser.uid,event:"resubmitted",text:next,createdAt:firebase.firestore.FieldValue.serverTimestamp()});await renderMyAssignments()};
+   card.appendChild(edit);card.appendChild(btn);box.appendChild(card);
+  }
+ }catch(e){console.error(e);box.textContent="제출 기록을 불러오지 못했습니다: "+e.message}
+}
+$("submitAssignment").onclick=()=>submitLearnerAssignment().catch(e=>alert("제출 실패: "+e.message));
 async function renderTeacherDashboard(){
  if(signedRole!=="teacher")return;
  const box=$("teacherSubmissionList");box.textContent="제출 문장을 불러오는 중입니다.";
@@ -417,12 +464,13 @@ function activeDay(){let n=Number(db.activeDay[learner()]||nextDayFor(learner())
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function setPage(page){
  document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- ["today","curriculum","lesson","notes","history","teacher"].forEach(p=>$(p).classList.toggle("hidden",p!==page));
+ ["today","curriculum","lesson","notes","history","assignments","teacher"].forEach(p=>$(p).classList.toggle("hidden",p!==page));
  if(page==="curriculum")renderCurriculum();
  if(page==="lesson")renderLessonHistory();
  if(page==="notes")renderLessonNotes();
  if(page==="history")renderHistory();
  if(page==="teacher")renderTeacherDashboard();
+ if(page==="assignments")renderMyAssignments();
 }
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
 $("goCurriculum").onclick=()=>setPage("curriculum");
