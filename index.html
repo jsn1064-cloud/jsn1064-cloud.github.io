@@ -77,7 +77,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
 <main>
  <div class="hero">
   <div><div class="eyebrow">YOUR DAILY ENGLISH</div><h1>오늘도 한 문장을 내 것으로.</h1><p>배운 패턴을 쌓고, 실제 대화에서 사용할 수 있도록.</p></div>
-  <div class="row">
+  <div class="row" id="learnerControls" style="display:none">
    <label class="small muted" for="learner">학습자</label><select id="learner" class="select"><option value="CALEB">CALEB</option><option value="ESTHER">ESTHER</option></select>
    <select id="mode" class="select" aria-label="학습 방식"><option value="mix">혼합 학습</option><option value="speak">말하기 먼저</option><option value="write">쓰기 먼저</option></select>
   </div>
@@ -338,6 +338,7 @@ async function startCloudSession(user){
    b.classList.toggle("hidden",signedRole==="teacher"?!["teacher","lesson","notes"].includes(p):signedRole==="learner"?p==="teacher":true);
   });
   $("learner").disabled=true;
+  $("learnerControls").style.display=signedRole==="learner"?"flex":"none";
   if(signedRole==="learner"){$("learner").value=signedLearner;setCloudStatus("학습 기록 연결 중…")}
   else {setCloudStatus("선생님 계정 연결 중…");setPage("teacher");}
   const sharedRef=cloud.collection("shared").doc("curriculum");
