@@ -1,57 +1,94 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function rolePath() {
+      return /databases/$(database)/documents/userRoles/$(request.auth.uid);
+    }
+
+    function roleData() {
+      return get(rolePath()).data;
+    }
+
     function hasRole(roleName) {
       return signedIn()
-        && exists(/databases/$(database)/documents/userRoles/$(request.auth.uid))
-        && get(/databases/$(database)/documents/userRoles/$(request.auth.uid)).data.role == roleName
-        && get(/databases/$(database)/documents/userRoles/$(request.auth.uid)).data.active == true;
+        && exists(rolePath())
+        && roleData().role == roleName
+        && roleData().active == true;
     }
-    function isTeacher() { return hasRole('teacher'); }
-    function isLearner() { return hasRole('learner'); }
-    function isApprovedUser() { return isTeacher() || isLearner(); }
 
-    // Provision roles only through Firebase Console or trusted Admin SDK.
+    function isTeacher() {
+      return hasRole('teacher');
+    }
+
+    function isLearner() {
+      return hasRole('learner');
+    }
+
+    // CALEB remains a learner for personal data and assignments.
+    // The extra flag grants curriculum management only.
+    function isCurriculumAdmin() {
+      return isLearner()
+        && ('curriculumAdmin' in roleData())
+        && roleData().curriculumAdmin == true;
+    }
+
+    function canManageCurriculum() {
+      return isTeacher() || isCurriculumAdmin();
+    }
+
+    function isApprovedUser() {
+      return isTeacher() || isLearner();
+    }
+
+    // Role documents are provisioned only in Firebase Console or Admin SDK.
     match /userRoles/{userId} {
       allow get: if signedIn() && (request.auth.uid == userId || isTeacher());
       allow list: if isTeacher();
       allow create, update, delete: if false;
     }
 
-    // Learners own their records; teachers may read them for coaching.
+    // Learners may access only their own private learning records.
+    // Teachers may read learner records for coaching; curriculum admins may not.
     match /users/{userId}/private/{documentId} {
       allow read: if signedIn()
         && ((isLearner() && request.auth.uid == userId) || isTeacher());
       allow create, update, delete: if isLearner() && request.auth.uid == userId;
     }
 
-    // Compatibility bridge for a coordinated rollout:
-    // V0.8 learners still write shared/curriculum. Keep that existing
-    // permission until the V0.9 client is live and verified. Then tighten
-    // writes to isTeacher() in the follow-up hardening change.
+    // Shared DAY curriculum and weekly lesson packs.
+    // ESTHER can read but cannot modify either shared document.
     match /shared/{documentId} {
       allow read: if isApprovedUser();
-      allow create, update, delete: if isTeacher() || isLearner();
+      allow create, update, delete: if documentId in ['curriculum', 'lessonPacks']
+        && canManageCurriculum();
     }
 
+    // Curriculum admins and teachers may prepare drafts and publish lesson supplements.
     match /lessonDrafts/{draftId} {
-      allow read, write: if isTeacher();
+      allow read, write: if canManageCurriculum();
     }
 
     match /publishedLessons/{lessonId} {
       allow read: if isApprovedUser();
-      allow create, update, delete: if isTeacher();
+      allow create, update, delete: if canManageCurriculum();
     }
 
+    // A learner submits and revises only their own sentences.
+    // Teachers review and update submissions.
     match /submissions/{submissionId} {
       allow read: if isTeacher()
         || (isLearner() && resource.data.learnerUid == request.auth.uid);
+
       allow create: if isLearner()
         && request.resource.data.learnerUid == request.auth.uid
         && request.resource.data.status == 'submitted'
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0;
+
       allow update: if isTeacher()
         || (isLearner()
           && resource.data.learnerUid == request.auth.uid
@@ -61,18 +98,22 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.status in ['submitted', 'resubmitted']);
+
       allow delete: if isTeacher();
     }
 
-    // Append-only history of submissions and feedback events.
+    // Append-only submission and feedback history.
     match /submissionHistory/{historyId} {
       allow read: if isTeacher()
         || (isLearner() && resource.data.learnerUid == request.auth.uid);
+
       allow create: if isApprovedUser()
         && request.resource.data.actorUid == request.auth.uid;
+
       allow update, delete: if false;
     }
 
+    // Only Song (teacher) may read or write feedback records.
     match /feedback/{feedbackId} {
       allow read: if isTeacher()
         || (isLearner() && resource.data.learnerUid == request.auth.uid);
