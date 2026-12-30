@@ -221,6 +221,8 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
    <textarea id="teacherWeeklyJson" class="field" rows="9" placeholder='{"title":"주간 영어 수업","patterns":[{"pattern":"I am ...","meaning":"...","examples":[{"en":"...","ko":"..."},{"en":"...","ko":"..."},{"en":"...","ko":"..."}]}]}'></textarea>
    <div class="row"><button class="btn" id="publishWeeklyPack">5개 패턴 검토 후 게시</button><button class="btn secondary" id="teacherWeeklyTemplate">JSON 예시 양식</button></div>
    <div id="teacherWeeklyFeedback" class="feedback hidden"></div>
+   <div class="small muted">예시 양식을 실수로 게시한 경우에만 아래 정리 기능을 사용할 수 있습니다.</div>
+   <button class="btn secondary" id="removeWeeklySample" type="button">실수로 게시한 예시 DAY 삭제</button>
    <hr>
    <h3>② 공지·보충자료 작성</h3>
    <label>제목</label><input id="teacherLessonTitle" class="field" placeholder="예: DAY 16 — 두 가지 표현">
@@ -499,6 +501,19 @@ function publishTeacherWeeklyPack(){
  box.textContent="게시 완료: DAY "+start+"–"+(start+4)+"가 누적 DAY 커리큘럼에 추가되었습니다. 학습자 계정은 Firestore 동기화 후 기존 DAY 카드와 학습 화면에서 확인할 수 있습니다.";
  $("teacherWeeklyJson").value="";
 }
+$("removeWeeklySample").onclick=()=>{
+ const expected=["Pattern 1","Pattern 2","Pattern 3","Pattern 4","Pattern 5"];
+ const expectedMeaning="한국어 뜻";
+ const pack=db.lessonPacks.find(p=>p&&p.importKey&&p.title==="주간 영어 수업"&&Array.isArray(p.importKey));
+ const samplePack=db.lessonPacks.find(p=>p&&p.title==="주간 영어 수업"&&p.startDay&&p.endDay&&p.endDay-p.startDay===4&&db.curriculum.filter(c=>c.day>=p.startDay&&c.day<=p.endDay).length===5&&expected.every((v,i)=>{const c=db.curriculum.find(x=>x.day===p.startDay+i);return c&&c.pattern===v&&c.meaning===expectedMeaning&&Array.isArray(c.examples)&&c.examples.length===3&&c.examples[0][0]==="Example sentence one."&&c.examples[1][0]==="Example sentence two."&&c.examples[2][0]==="Example sentence three."}));
+ const box=$("teacherWeeklyFeedback");box.classList.remove("hidden");
+ if(!samplePack){box.textContent="자동 삭제할 수 있는 예시 자료가 확인되지 않았습니다. 실제 학습자료를 보호하기 위해 아무것도 변경하지 않았습니다.";return}
+ if(!confirm("예시용 DAY "+samplePack.startDay+"–"+samplePack.endDay+"만 삭제하고 Firestore에 동기화할까요? 기존 학습 기록과 다른 자료는 유지됩니다."))return;
+ db.curriculum=db.curriculum.filter(c=>c.day<samplePack.startDay||c.day>samplePack.endDay);
+ db.lessonPacks=db.lessonPacks.filter(p=>p!==samplePack);
+ saveDB();renderAll();
+ box.textContent="예시 DAY "+samplePack.startDay+"–"+samplePack.endDay+"를 삭제하도록 저장했습니다. Firestore 동기화가 완료되면 학습자 화면에서도 사라집니다.";
+};
 $("publishWeeklyPack").onclick=publishTeacherWeeklyPack;
 $("teacherWeeklyTemplate").onclick=()=>{
  const sample={title:"주간 영어 수업",summary:"이번 주 수업 요약",grammarNotes:["핵심 문법 설명"],reviewDays:[],patterns:Array.from({length:5},(_,i)=>({pattern:"Pattern "+(i+1),meaning:"한국어 뜻",hint:"첫 문제용 힌트",examples:[{en:"Example sentence one.",ko:"예문 1의 뜻"},{en:"Example sentence two.",ko:"예문 2의 뜻"},{en:"Example sentence three.",ko:"예문 3의 뜻"}],notes:["사용 메모"],practice:["연습 질문 1","연습 질문 2"]})),learnerNotes:{CALEB:[],ESTHER:[]}};
