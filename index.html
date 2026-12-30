@@ -60,6 +60,7 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
   <label for="authEmail"><b>이메일</b></label><input id="authEmail" class="field" type="email" autocomplete="username" placeholder="이메일 주소">
   <label for="authPassword"><b>비밀번호</b></label><input id="authPassword" class="field" type="password" autocomplete="current-password" placeholder="비밀번호">
   <button class="btn" id="loginBtn" style="width:100%">로그인</button>
+  <button class="btn secondary" id="resetPasswordBtn" type="button" style="width:100%;margin-top:8px">비밀번호 재설정 이메일 받기</button>
   <div id="authMessage" class="feedback" style="display:none"></div>
   <p class="footer-note">Firebase 계정은 이미 만들어져 있습니다. 비밀번호는 이 앱의 로그인 화면에만 입력하고, ChatGPT 대화에는 보내지 마세요.</p>
  </div>
@@ -72,8 +73,20 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
   <p class="footer-note">설치 기능은 앱이 HTTPS 주소로 배포되어 있어야 사용할 수 있습니다. HTML 파일을 직접 열면 홈 화면 설치가 지원되지 않을 수 있습니다.</p>
  </div>
 </div>
+<div id="passwordChangeModal" class="hidden" style="position:fixed;inset:0;background:#10213bcc;z-index:101;align-items:center;justify-content:center;padding:18px">
+ <div class="card" style="max-width:440px;width:100%;margin:0">
+  <div class="between"><h2>비밀번호 변경</h2><button class="btn ghost" id="closePasswordChange" type="button">닫기</button></div>
+  <p class="small muted">현재 비밀번호를 확인한 뒤 새 비밀번호로 변경합니다. 새 비밀번호는 8자 이상을 권장합니다.</p>
+  <label for="currentPassword"><b>현재 비밀번호</b></label><input id="currentPassword" class="field" type="password" autocomplete="current-password" placeholder="현재 비밀번호">
+  <label for="newPassword"><b>새 비밀번호</b></label><input id="newPassword" class="field" type="password" autocomplete="new-password" placeholder="새 비밀번호 8자 이상">
+  <label for="confirmNewPassword"><b>새 비밀번호 확인</b></label><input id="confirmNewPassword" class="field" type="password" autocomplete="new-password" placeholder="새 비밀번호 다시 입력">
+  <button class="btn" id="changePasswordBtn" type="button" style="width:100%">비밀번호 변경하기</button>
+  <button class="btn ghost" id="resetOwnPasswordBtn" type="button" style="width:100%;margin-top:7px">현재 비밀번호를 모르면 재설정 이메일 받기</button>
+  <div id="passwordChangeMessage" class="feedback hidden"></div>
+ </div>
+</div>
 
-<header><div class="top"><div><div class="brand">✦ My English Journey</div><div class="tag">하루 10분, 영어를 내 언어로</div></div><div class="row"><span class="tag" id="cloudStatus">로그인 필요</span><button class="btn ghost" id="logoutBtn" style="padding:7px 10px;font-size:12px;display:none">로그아웃</button><button class="btn ghost" id="installHelpBtn" style="padding:7px 10px;font-size:12px">휴대폰에 설치</button></div></div></header>
+<header><div class="top"><div><div class="brand">✦ My English Journey</div><div class="tag">하루 10분, 영어를 내 언어로</div></div><div class="row"><span class="tag" id="cloudStatus">로그인 필요</span><button class="btn ghost" id="passwordChangeOpenBtn" type="button" style="padding:7px 10px;font-size:12px;display:none">비밀번호 변경</button><button class="btn ghost" id="logoutBtn" style="padding:7px 10px;font-size:12px;display:none">로그아웃</button><button class="btn ghost" id="installHelpBtn" style="padding:7px 10px;font-size:12px">휴대폰에 설치</button></div></div></header>
 <main>
  <div class="hero">
   <div><div class="eyebrow">YOUR DAILY ENGLISH</div><h1>오늘도 한 문장을 내 것으로.</h1><p>배운 패턴을 쌓고, 실제 대화에서 사용할 수 있도록.</p></div>
@@ -365,7 +378,7 @@ async function startCloudSession(user,sessionToken){
   if(signedRole==="learner"&&!signedLearner){await auth.signOut();showAuthMessage("등록된 학습자 이메일이 아닙니다.");return}
   if(signedRole==="teacher")signedLearner=null;
   canManageCurriculum=signedRole==="teacher"||roleData.curriculumAdmin===true;
-  $("authGate").style.display="flex";showAuthMessage("계정 자료를 불러오는 중입니다.");$("logoutBtn").style.display="inline-block";
+  $("authGate").style.display="flex";showAuthMessage("계정 자료를 불러오는 중입니다.");$("logoutBtn").style.display="inline-block";$("passwordChangeOpenBtn").style.display="inline-block";
   $("teacherTab").classList.toggle("hidden",!canManageCurriculum);
   $("assignmentTab").classList.toggle("hidden",signedRole!=="learner");
   $("dailyAssignmentCard").classList.toggle("hidden",signedRole!=="learner");
@@ -981,6 +994,80 @@ loadDB();
 const savedMode=localStorage.getItem("mej_mode");if(savedMode)$ ("mode").value=savedMode;
 renderAll();
 try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();cloud=firebase.firestore();cloud.settings({ignoreUndefinedProperties:true});
+ auth.languageCode="ko";
+ const showPasswordChangeMessage=(message,isError=false)=>{
+  const box=$("passwordChangeMessage");
+  box.classList.remove("hidden");
+  box.textContent=message;
+  box.style.background=isError?"#fff3f0":"#f1f7f4";
+  box.style.color=isError?"#9c3730":"#176b49";
+ };
+ const clearPasswordChangeFields=()=>{
+  ["currentPassword","newPassword","confirmNewPassword"].forEach(id=>$(id).value="");
+  $("passwordChangeMessage").classList.add("hidden");
+ };
+ $("resetPasswordBtn").onclick=async()=>{
+  const email=$("authEmail").value.trim();
+  if(!email){showAuthMessage("먼저 계정 이메일 주소를 입력해 주세요.");$("authEmail").focus();return}
+  $("resetPasswordBtn").disabled=true;
+  try{
+   auth.languageCode="ko";
+   await auth.sendPasswordResetEmail(email);
+   showAuthMessage("계정과 연결된 이메일이라면 비밀번호 재설정 링크가 발송됩니다. 받은편지함과 스팸함을 확인해 주세요.");
+  }catch(e){
+   console.error(e);
+   const msg=e.code==="auth/invalid-email"?"이메일 주소 형식을 확인해 주세요.":e.code==="auth/too-many-requests"?"요청이 잠시 제한되었습니다. 잠시 후 다시 시도해 주세요.":"재설정 이메일을 보내지 못했습니다. 이메일 주소와 인터넷 연결을 확인해 주세요.";
+   showAuthMessage(msg);
+  }finally{$("resetPasswordBtn").disabled=false}
+ };
+ $("passwordChangeOpenBtn").onclick=()=>{
+  clearPasswordChangeFields();
+  $("passwordChangeModal").classList.remove("hidden");
+  $("currentPassword").focus();
+ };
+ $("closePasswordChange").onclick=()=>{
+  $("passwordChangeModal").classList.add("hidden");
+  clearPasswordChangeFields();
+ };
+ $("changePasswordBtn").onclick=async()=>{
+  const user=auth.currentUser;
+  const current=$("currentPassword").value;
+  const next=$("newPassword").value;
+  const confirm=$("confirmNewPassword").value;
+  if(!user||!user.email){showPasswordChangeMessage("로그인 상태를 확인해 주세요.",true);return}
+  if(!current||!next||!confirm){showPasswordChangeMessage("모든 항목을 입력해 주세요.",true);return}
+  if(next.length<8){showPasswordChangeMessage("새 비밀번호는 8자 이상으로 입력해 주세요.",true);return}
+  if(next!==confirm){showPasswordChangeMessage("새 비밀번호와 확인 값이 일치하지 않습니다.",true);return}
+  if(current===next){showPasswordChangeMessage("현재 비밀번호와 다른 비밀번호를 입력해 주세요.",true);return}
+  const button=$("changePasswordBtn");button.disabled=true;button.textContent="변경 중…";
+  try{
+   const credential=firebase.auth.EmailAuthProvider.credential(user.email,current);
+   await user.reauthenticateWithCredential(credential);
+   await user.updatePassword(next);
+   clearPasswordChangeFields();
+   showPasswordChangeMessage("비밀번호가 변경되었습니다. 다음 로그인부터 새 비밀번호를 사용하세요.");
+  }catch(e){
+   console.error(e);
+   const msg=e.code==="auth/wrong-password"||e.code==="auth/invalid-credential"?"현재 비밀번호가 맞지 않습니다. 다시 확인해 주세요."
+    :e.code==="auth/weak-password"?"새 비밀번호가 너무 간단합니다. 더 안전한 비밀번호를 입력해 주세요."
+    :e.code==="auth/requires-recent-login"?"보안을 위해 다시 로그인한 뒤 변경해 주세요."
+    :e.code==="auth/too-many-requests"?"요청이 잠시 제한되었습니다. 잠시 후 다시 시도해 주세요."
+    :"비밀번호를 변경하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.";
+   showPasswordChangeMessage(msg,true);
+  }finally{button.disabled=false;button.textContent="비밀번호 변경하기"}
+ };
+ $("resetOwnPasswordBtn").onclick=async()=>{
+  const user=auth.currentUser;
+  if(!user||!user.email){showPasswordChangeMessage("로그인 상태를 확인해 주세요.",true);return}
+  const button=$("resetOwnPasswordBtn");button.disabled=true;
+  try{
+   auth.languageCode="ko";
+   await auth.sendPasswordResetEmail(user.email);
+   showPasswordChangeMessage("계정 이메일로 재설정 링크를 보냈습니다. 이메일을 확인해 주세요.");
+  }catch(e){
+   console.error(e);showPasswordChangeMessage("재설정 이메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.",true);
+  }finally{button.disabled=false}
+ };
  $("loginBtn").onclick=async()=>{const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||!password){showAuthMessage("이메일과 비밀번호를 입력해 주세요.");return}$("loginBtn").disabled=true;try{await auth.signInWithEmailAndPassword(email,password)}catch(e){showAuthMessage("로그인에 실패했습니다. 이메일과 비밀번호를 확인해 주세요. ("+e.message+")")}finally{$("loginBtn").disabled=false}};
  $("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginBtn").click()});
  $("logoutBtn").onclick=async()=>{cloudReady=false;clearTimeout(cloudTimer);await auth.signOut();};
@@ -990,6 +1077,8 @@ try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();cloud=firebase.f
   if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();if(lessonPacksUnsub)lessonPacksUnsub();
   personalUnsub=null;sharedUnsub=null;lessonPacksUnsub=null;
   $("learnerControls").style.display="none";$("dailyAssignmentCard").classList.add("hidden");
+  $("passwordChangeOpenBtn").style.display="none";
+  $("passwordChangeModal").classList.add("hidden");clearPasswordChangeFields();
   $("teacherStatsSection").classList.remove("hidden");$("teacherSubmissionCard").classList.remove("hidden");
   if(user){startCloudSession(user,sessionToken)}
   else{
