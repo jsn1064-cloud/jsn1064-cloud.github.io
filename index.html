@@ -464,17 +464,53 @@ async function renderMyAssignments(){
    cloud.collection("feedback").where("learnerUid","==",auth.currentUser.uid).get()
   ]);
   box.innerHTML="";
-  const feedbackBySubmission={};feedSnap.forEach(x=>{const d=x.data();feedbackBySubmission[d.submissionId]=d});
+  // A submission may receive feedback more than once after a learner resubmits.
+  // Firestore query iteration order is not guaranteed, so explicitly select the newest feedback.
+  const timestampMillis=value=>{
+   if(!value)return 0;
+   if(typeof value.toMillis==="function")return value.toMillis();
+   if(typeof value.seconds==="number")return value.seconds*1000;
+   const parsed=Date.parse(value);
+   return Number.isFinite(parsed)?parsed:0;
+  };
+  const feedbackRows=[];
+  feedSnap.forEach(x=>feedbackRows.push({id:x.id,data:x.data()}));
+  feedbackRows.sort((a,b)=>
+   timestampMillis(b.data.createdAt)-timestampMillis(a.data.createdAt)||b.id.localeCompare(a.id)
+  );
+  const feedbackBySubmission={};
+  feedbackRows.forEach(row=>{
+   const submissionId=row.data.submissionId;
+   if(submissionId&&!Object.prototype.hasOwnProperty.call(feedbackBySubmission,submissionId)){
+    feedbackBySubmission[submissionId]=row.data;
+   }
+  });
   if(subSnap.empty){box.textContent="아직 제출한 문장이 없습니다.";return}
-  const docs=[];subSnap.forEach(x=>docs.push({id:x.id,data:x.data()}));docs.sort((a,b)=>(b.data.updatedAt?.seconds||0)-(a.data.updatedAt?.seconds||0));
+  const docs=[];subSnap.forEach(x=>docs.push({id:x.id,data:x.data()}));
+  docs.sort((a,b)=>timestampMillis(b.data.updatedAt)-timestampMillis(a.data.updatedAt));
   for(const item of docs){
    const d=item.data,fb=feedbackBySubmission[item.id],card=document.createElement("div");card.className="example";
    const safe=x=>String(x||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
    card.innerHTML="<b>"+safe(d.status)+"</b><p><b>내 문장:</b> "+safe(d.text)+"</p>";
-   if(fb)card.innerHTML+="<p><b>수정 문장:</b> "+safe(fb.correctedText)+"</p><p><b>수정 이유:</b> "+safe(fb.reason)+"</p><p><b>선생님 코멘트:</b> "+safe(fb.teacherComment)+"</p>";
+   const sameRevision=fb&&(fb.revision!==undefined&&fb.revision!==null
+    ?Number(fb.revision)===Number(d.revision||1)
+    :d.status!=="resubmitted");
+   if(sameRevision){
+    card.innerHTML+="<p><b>수정 문장:</b> "+safe(fb.correctedText)+"</p><p><b>수정 이유:</b> "+safe(fb.reason)+"</p><p><b>선생님 코멘트:</b> "+safe(fb.teacherComment)+"</p>";
+   }else if(fb&&d.status==="resubmitted"){
+    card.innerHTML+="<p class='small muted'>이전 제출에 대한 첨삭은 보관되어 있습니다. 현재 수정본은 선생님의 재첨삭을 기다리고 있습니다.</p>";
+   }
    const edit=document.createElement("textarea");edit.className="field";edit.rows=2;edit.placeholder="첨삭을 반영해 수정한 문장을 입력하세요.";edit.value=d.text;
    const btn=document.createElement("button");btn.className="btn secondary";btn.textContent="수정 문장 재제출";
-   btn.onclick=async()=>{const next=edit.value.trim();if(!next)return;await cloud.collection("submissions").doc(item.id).update({text:next,status:"resubmitted",revision:Number(d.revision||1)+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});await cloud.collection("submissionHistory").add({submissionId:item.id,learnerUid:auth.currentUser.uid,actorUid:auth.currentUser.uid,event:"resubmitted",text:next,createdAt:firebase.firestore.FieldValue.serverTimestamp()});await renderMyAssignments()};
+   btn.onclick=async()=>{
+    const next=edit.value.trim();if(!next)return;
+    btn.disabled=true;btn.textContent="재제출 중…";
+    try{
+     await cloud.collection("submissions").doc(item.id).update({text:next,status:"resubmitted",revision:Number(d.revision||1)+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+     await cloud.collection("submissionHistory").add({submissionId:item.id,learnerUid:auth.currentUser.uid,actorUid:auth.currentUser.uid,event:"resubmitted",text:next,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+     await renderMyAssignments();
+    }catch(e){btn.disabled=false;btn.textContent="수정 문장 재제출";alert("재제출하지 못했습니다: "+e.message)}
+   };
    card.appendChild(edit);card.appendChild(btn);box.appendChild(card);
   }
  }catch(e){console.error(e);box.textContent="제출 기록을 불러오지 못했습니다: "+e.message}
@@ -550,7 +586,7 @@ async function renderTeacherDashboard(){
     if(!corrected||!reason){alert("수정 문장과 수정 이유를 입력해 주세요.");return}
     sendButton.disabled=true;sendButton.textContent="전달 중…";
     try{
-     const feedback={submissionId:doc.id,learnerUid:d.learnerUid,originalText:d.text,correctedText:corrected,reason,teacherComment:comment,teacherUid:auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+     const feedback={submissionId:doc.id,learnerUid:d.learnerUid,revision:Number(d.revision||1),originalText:d.text,correctedText:corrected,reason,teacherComment:comment,teacherUid:auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
      await cloud.collection("feedback").add(feedback);
      await cloud.collection("submissions").doc(doc.id).update({status:"reviewed",updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
      await cloud.collection("submissionHistory").add({submissionId:doc.id,learnerUid:d.learnerUid,actorUid:auth.currentUser.uid,event:"feedback_created",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
