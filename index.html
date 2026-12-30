@@ -351,54 +351,109 @@ function saveDB(){localStorage.setItem(STORE,JSON.stringify(db));queueCloudSave(
 function renderAll(){renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory();renderLessonNotes()}
 function applyPersonal(raw){if(!raw||!signedLearner)return;const data=decodeFirestore(raw);applyingRemote=true;db.learners[signedLearner]={progress:data.progress||{},corrections:data.corrections||[],chatHistory:data.chatHistory||[]};db.activeDay[signedLearner]=Number(data.activeDay||nextDayFor(signedLearner));localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
 function applyShared(raw){if(!raw)return;const data=decodeFirestore(raw);applyingRemote=true;if(Array.isArray(data.curriculum)&&data.curriculum.length)db.curriculum=data.curriculum;if(Array.isArray(data.lessonNotes)&&data.lessonNotes.length)db.lessonNotes=data.lessonNotes;localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
-async function startCloudSession(user){
+async function startCloudSession(user,sessionToken){
  try{
   const roleSnap=await cloud.collection("userRoles").doc(user.uid).get();
+  if(sessionToken!==authSessionSeq||!auth.currentUser||auth.currentUser.uid!==user.uid)return;
   if(!roleSnap.exists||roleSnap.data().active!==true||!["teacher","learner"].includes(roleSnap.data().role)){
    await auth.signOut();showAuthMessage("승인된 계정 역할을 확인할 수 없습니다. 관리자에게 문의해 주세요.");return;
   }
-  signedRole=roleSnap.data().role;
+  const roleData=roleSnap.data();
+  signedRole=roleData.role;
   const email=(user.email||"").toLowerCase();
   signedLearner=email==="jsn1064@gmail.com"?"CALEB":email==="gawaimy78@gmail.com"?"ESTHER":null;
   if(signedRole==="learner"&&!signedLearner){await auth.signOut();showAuthMessage("등록된 학습자 이메일이 아닙니다.");return}
   if(signedRole==="teacher")signedLearner=null;
+  canManageCurriculum=signedRole==="teacher"||roleData.curriculumAdmin===true;
   $("authGate").style.display="none";$("logoutBtn").style.display="inline-block";
-  $("teacherTab").classList.toggle("hidden",signedRole!=="teacher");
+  $("teacherTab").classList.toggle("hidden",!canManageCurriculum);
   $("assignmentTab").classList.toggle("hidden",signedRole!=="learner");
+  $("dailyAssignmentCard").classList.toggle("hidden",signedRole!=="learner");
+  $("teacherStatsSection").classList.toggle("hidden",signedRole!=="teacher");
+  $("teacherSubmissionCard").classList.toggle("hidden",signedRole!=="teacher");
   document.querySelectorAll("[data-page]").forEach(b=>{
    const p=b.dataset.page;
-   b.classList.toggle("hidden",signedRole==="teacher"?!["teacher","lesson","notes"].includes(p):signedRole==="learner"?p==="teacher":true);
+   const allowed=signedRole==="teacher"?["teacher","lesson","notes"].includes(p):
+    signedRole==="learner"?(p!=="teacher"||canManageCurriculum):false;
+   b.classList.toggle("hidden",!allowed);
   });
   $("learner").disabled=true;
   $("learnerControls").style.display=signedRole==="learner"?"flex":"none";
-  if(signedRole==="learner"){$("learner").value=signedLearner;setCloudStatus("학습 기록 연결 중…")}
-  else {setCloudStatus("선생님 계정 연결 중…");}
-  const sharedRef=cloud.collection("shared").doc("curriculum");
   if(signedRole==="learner"){
-   const personalRef=cloud.collection("users").doc(user.uid).collection("private").doc("appData");
-   const [personalSnap,sharedSnap]=await Promise.all([personalRef.get(),sharedRef.get()]);
+   $("learner").value=signedLearner;
+   $("dailyAssignmentText").value="";
+   $("dailyAssignmentMessage").classList.add("hidden");
+   setCloudStatus("학습 기록 연결 중…");
+  }else setCloudStatus("선생님 계정 연결 중…");
+  const sharedRef=cloud.collection("shared").doc("curriculum");
+  const lessonPacksRef=cloud.collection("shared").doc("lessonPacks");
+  let personalRef=null;
+  if(signedRole==="learner"){
+   personalRef=cloud.collection("users").doc(user.uid).collection("private").doc("appData");
+   const [personalSnap,sharedSnap,packsSnap]=await Promise.all([personalRef.get(),sharedRef.get(),lessonPacksRef.get()]);
+   if(sessionToken!==authSessionSeq||!auth.currentUser||auth.currentUser.uid!==user.uid)return;
    if(sharedSnap.exists)applyShared(sharedSnap.data());
+   if(packsSnap.exists)applyLessonPacks(packsSnap.data());
+   else if(sharedSnap.exists){
+    const legacy=decodeFirestore(sharedSnap.data());
+    if(Array.isArray(legacy.lessonPacks)){
+     db.lessonPacks=legacy.lessonPacks;localStorage.setItem(STORE,JSON.stringify(db));
+     if(canManageCurriculum)await lessonPacksRef.set(sharedLessonPacksPayload());
+    }
+   }
    if(personalSnap.exists)applyPersonal(personalSnap.data());
    else await personalRef.set(personalPayload(signedLearner));
-   cloudReady=true;renderAll();setCloudStatus("클라우드 동기화 완료");
-   if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();
-   personalUnsub=personalRef.onSnapshot(x=>{if(x.exists&&cloudReady)applyPersonal(x.data())},e=>{console.error(e);setCloudStatus("개인 기록 연결 오류")});
-   sharedUnsub=sharedRef.onSnapshot(x=>{if(x.exists&&cloudReady)applyShared(x.data())},e=>{console.error(e);setCloudStatus("공통 자료 연결 오류")});
-  } else {
-   const sharedSnap=await sharedRef.get();
+  }else{
+   const [sharedSnap,packsSnap]=await Promise.all([sharedRef.get(),lessonPacksRef.get()]);
+   if(sessionToken!==authSessionSeq||!auth.currentUser||auth.currentUser.uid!==user.uid)return;
    if(sharedSnap.exists)applyShared(sharedSnap.data());
-   cloudReady=true;setPage("teacher");setCloudStatus("선생님 대시보드 연결 완료");
+   if(packsSnap.exists)applyLessonPacks(packsSnap.data());
+   else if(sharedSnap.exists){
+    const legacy=decodeFirestore(sharedSnap.data());
+    if(Array.isArray(legacy.lessonPacks)){
+     db.lessonPacks=legacy.lessonPacks;localStorage.setItem(STORE,JSON.stringify(db));
+     await lessonPacksRef.set(sharedLessonPacksPayload());
+    }
+   }
   }
- }catch(e){console.error(e);cloudReady=false;setCloudStatus("클라우드 연결 실패");$("authGate").style.display="flex";showAuthMessage("계정 역할 또는 Firestore 접근을 확인해 주세요. ("+e.message+")")}
+  if(sessionToken!==authSessionSeq||!auth.currentUser||auth.currentUser.uid!==user.uid)return;
+  cloudReady=true;renderAll();
+  if(personalUnsub)personalUnsub();if(sharedUnsub)sharedUnsub();if(lessonPacksUnsub)lessonPacksUnsub();
+  if(personalRef){
+   personalUnsub=personalRef.onSnapshot(x=>{if(x.exists&&cloudReady&&auth.currentUser?.uid===user.uid)applyPersonal(x.data())},e=>{console.error(e);setCloudStatus("개인 기록 연결 오류")});
+  }
+  sharedUnsub=sharedRef.onSnapshot(x=>{if(x.exists&&cloudReady&&auth.currentUser?.uid===user.uid)applyShared(x.data())},e=>{console.error(e);setCloudStatus("공통 자료 연결 오류")});
+  lessonPacksUnsub=lessonPacksRef.onSnapshot(x=>{if(x.exists&&cloudReady&&auth.currentUser?.uid===user.uid)applyLessonPacks(x.data())},e=>{console.error(e);setCloudStatus("주간 수업 자료 연결 오류")});
+  if(signedRole==="teacher"){setPage("teacher");setCloudStatus("선생님 대시보드 연결 완료")}
+  else{setPage("today");setCloudStatus("클라우드 동기화 완료")}
+ }catch(e){
+  if(sessionToken!==authSessionSeq)return;
+  console.error(e);cloudReady=false;setCloudStatus("클라우드 연결 실패");$("authGate").style.display="flex";showAuthMessage("계정 역할 또는 Firestore 접근을 확인해 주세요. ("+e.message+")")
+ }
 }
-async function submitLearnerAssignment(){
+async function submitDailyAssignment(){
  if(signedRole!=="learner"||!auth.currentUser)return;
- const textValue=$("assignmentText").value.trim();
- if(!textValue){$("assignmentMessage").classList.remove("hidden");$("assignmentMessage").textContent="문장을 입력해 주세요.";return}
- await cloud.collection("submissions").add({learnerUid:auth.currentUser.uid,learnerName:signedLearner,text:textValue,status:"submitted",revision:1,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
- await cloud.collection("submissionHistory").add({learnerUid:auth.currentUser.uid,actorUid:auth.currentUser.uid,event:"submitted",text:textValue,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
- $("assignmentText").value="";$("assignmentMessage").classList.remove("hidden");$("assignmentMessage").textContent="선생님께 제출했습니다.";await renderMyAssignments();
+ const textValue=$("dailyAssignmentText").value.trim(),msg=$("dailyAssignmentMessage");
+ msg.classList.remove("hidden");
+ if(!textValue){msg.textContent="오늘의 대표 문장을 입력해 주세요.";return}
+ const day=activeDay(),item=findDay(day);
+ const ref=await cloud.collection("submissions").add({
+  learnerUid:auth.currentUser.uid,learnerName:signedLearner,text:textValue,status:"submitted",revision:1,
+  source:"daily_practice",day,pattern:item?.pattern||"",
+  createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+ });
+ await cloud.collection("submissionHistory").add({
+  submissionId:ref.id,learnerUid:auth.currentUser.uid,actorUid:auth.currentUser.uid,
+  event:"submitted",text:textValue,source:"daily_practice",day,
+  createdAt:firebase.firestore.FieldValue.serverTimestamp()
+ });
+ $("dailyAssignmentText").value="";
+ msg.textContent="DAY "+day+" 대표 문장을 선생님께 제출했습니다.";
+ await renderMyAssignments();
 }
+$("submitDailyAssignment").onclick=()=>submitDailyAssignment().catch(e=>{
+ const msg=$("dailyAssignmentMessage");msg.classList.remove("hidden");msg.textContent="제출하지 못했습니다: "+e.message;
+});
 async function renderMyAssignments(){
  if(signedRole!=="learner"||!auth.currentUser)return;
  const box=$("mySubmissionList");box.textContent="제출 기록을 불러오는 중입니다.";
@@ -423,7 +478,6 @@ async function renderMyAssignments(){
   }
  }catch(e){console.error(e);box.textContent="제출 기록을 불러오지 못했습니다: "+e.message}
 }
-$("submitAssignment").onclick=()=>submitLearnerAssignment().catch(e=>alert("제출 실패: "+e.message));
 async function renderTeacherStats(){
  const box=$("teacherLearnerStats");
  if(!box||signedRole!=="teacher")return;
@@ -492,7 +546,7 @@ async function renderTeacherDashboard(){
  }catch(e){console.error(e);box.textContent="제출 문서를 불러오지 못했습니다: "+e.message}
 }
 async function saveTeacherLesson(publish){
- if(signedRole!=="teacher")return;
+ if(!canManageCurriculum)return;
  const title=$("teacherLessonTitle").value.trim(),body=$("teacherLessonBody").value.trim();
  if(!title||!body){$("teacherLessonFeedback").classList.remove("hidden");$("teacherLessonFeedback").textContent="제목과 학습 내용을 입력해 주세요.";return}
  const data={title,body,status:publish?"published":"draft",createdBy:auth.currentUser.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
@@ -508,7 +562,7 @@ function parseTeacherWeeklyText(raw){
  const blocks=[];let current=null;
  for(const line of lines){
   const m=line.match(/^\s*(?:DAY\s*)?(\d{1,2})\s*[).]\s*(.*)$/i);
-  if(m){current={label:m[2]||"",patterns:[]};blocks.push(current);continue}
+  if(m){current={day:Number(m[1]),label:m[2]||"",patterns:[]};blocks.push(current);continue}
   if(!current)continue;
   const value=line.trim();if(!value)continue;
   if(/^I'm\b/i.test(value)){
@@ -525,17 +579,19 @@ function parseTeacherWeeklyText(raw){
    }
   }
  }
- const patterns=[];
+ const patterns=[],validDays=[];
  for(const block of blocks){
   const valid=block.patterns.filter(p=>p.pattern&&p.meaning&&p.examples.length>=3);
   if(!valid.length)continue;
   const names=valid.map(p=>p.pattern),meanings=valid.map(p=>p.meaning);
   patterns.push({pattern:names.join(" / "),meaning:meanings.join(" / "),examples:valid.flatMap(p=>p.examples)});
+  validDays.push(block.day);
  }
- return {title:"주간 영어 수업",summary:"선생님이 입력한 주간 학습 내용",patterns};
+ const reviewDays=blocks.filter(b=>!b.patterns.some(p=>p.meaning&&p.examples.length>=3)).map(b=>b.day);
+ return {title:"주간 영어 수업",summary:"선생님이 입력한 주간 학습 내용",patterns,startDay:validDays[0]||null,reviewDays};
 }
 function publishTeacherWeeklyPack(){
- if(signedRole!=="teacher"){alert("선생님 계정에서만 사용할 수 있습니다.");return}
+ if(!canManageCurriculum){alert("커리큘럼 관리자 권한이 필요합니다.");return}
  const box=$("teacherWeeklyFeedback");box.classList.remove("hidden");
  let pack;
  const simple=$("teacherWeeklyText").value.trim();
@@ -544,10 +600,13 @@ function publishTeacherWeeklyPack(){
  }else{
   try{pack=JSON.parse($("teacherWeeklyJson").value)}catch(e){box.textContent="수업 내용을 붙여 넣거나 올바른 JSON을 입력해 주세요.";return}
  }
- if(!pack||!Array.isArray(pack.patterns)||pack.patterns.length!==5){box.textContent="신규 패턴 5개를 찾지 못했습니다. 각 DAY에 패턴, 뜻, 예문 3개를 넣었는지 확인해 주세요. DAY 16처럼 두 표현은 같은 DAY 아래에 이어서 적어도 됩니다.";return}
+ if(!pack||!Array.isArray(pack.patterns)||pack.patterns.length!==5){box.textContent="신규 학습일 5개를 찾지 못했습니다. 각 날짜에 패턴, 뜻, 예문 3개 이상을 넣어 주세요.";return}
  const importKey=JSON.stringify({title:pack.title||"",patterns:pack.patterns.map(x=>String(x.pattern||"").trim())});
  if(db.lessonPacks.some(x=>x.importKey===importKey)){box.textContent="이미 게시된 주간 자료입니다. 중복으로 추가하지 않았습니다.";return}
- const start=Math.max(0,...db.curriculum.map(x=>Number(x.day)||0))+1,normalized=[];
+ const maxDay=Math.max(0,...db.curriculum.map(x=>Number(x.day)||0));
+ const start=Number(pack.startDay)||maxDay+1;
+ if(start<=maxDay){box.textContent="입력된 DAY "+start+"가 이미 등록된 커리큘럼과 겹칩니다. 기존 마지막 DAY는 "+maxDay+"입니다. 번호를 확인해 주세요.";return}
+ const normalized=[];
  for(let i=0;i<5;i++){
   const x=pack.patterns[i],examples=Array.isArray(x.examples)?x.examples:[];
   if(!x||!String(x.pattern||"").trim()||!String(x.meaning||"").trim()||examples.length<3){box.textContent=(i+1)+"번째 패턴에 pattern, meaning, 예문 3개가 필요합니다.";return}
