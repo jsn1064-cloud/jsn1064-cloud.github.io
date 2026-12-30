@@ -162,6 +162,11 @@ textarea{min-height:150px;resize:vertical}.tabs{display:flex;gap:8px;overflow:au
   <div class="card">
    <h2>③ 최근 수업 요약</h2><div id="lessonHistory" class="muted small">아직 가져온 수업 자료가 없습니다.</div>
   </div>
+  <div class="card">
+   <h2>④ 선생님이 게시한 학습자료</h2>
+   <p class="small muted">선생님이 게시한 새로운 자료를 여기에서 확인하세요.</p>
+   <div id="publishedLessonsList" class="small muted">게시된 자료를 불러오는 중입니다.</div>
+  </div>
  </section>
 
  <section id="notes" class="hidden">
@@ -292,7 +297,24 @@ function decodeFirestore(value){
 }
 function personalPayload(name){const x=db.learners[name]||{progress:{},corrections:[],chatHistory:[]};return encodeFirestore({learner:name,progress:x.progress||{},corrections:x.corrections||[],chatHistory:x.chatHistory||[],activeDay:db.activeDay[name]||nextDayFor(name)})}
 function sharedPayload(){return encodeFirestore({curriculum:db.curriculum||seed,lessonPacks:db.lessonPacks||[],lessonNotes:db.lessonNotes||LESSON_NOTES_SEED})}
-function queueCloudSave(){if(!cloudReady||signedRole!=="learner"||!signedLearner||applyingRemote)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(async()=>{try{setCloudStatus("동기화 중…");await cloud.collection("users").doc(auth.currentUser.uid).collection("private").doc("appData").set(personalPayload(signedLearner));setCloudStatus("클라우드 동기화 완료")}catch(e){console.error(e);setCloudStatus("동기화 오류 · 인터넷 확인")}},700)}
+function queueCloudSave(){
+ if(!cloudReady||applyingRemote||!auth.currentUser)return;
+ const uid=auth.currentUser.uid,role=signedRole,name=signedLearner;
+ if(role!=="teacher"&&!(role==="learner"&&name))return;
+ clearTimeout(cloudTimer);
+ cloudTimer=setTimeout(async()=>{
+  if(!cloudReady||!auth.currentUser||auth.currentUser.uid!==uid||signedRole!==role)return;
+  try{
+   setCloudStatus("동기화 중…");
+   if(role==="learner"){
+    await cloud.collection("users").doc(uid).collection("private").doc("appData").set(personalPayload(name));
+   }else{
+    await cloud.collection("shared").doc("curriculum").set(sharedPayload());
+   }
+   setCloudStatus("클라우드 동기화 완료");
+  }catch(e){console.error(e);setCloudStatus("동기화 오류 · 인터넷 확인")}
+ },700);
+}
 function saveDB(){localStorage.setItem(STORE,JSON.stringify(db));queueCloudSave()}
 function renderAll(){renderToday();renderSide();renderCurriculum();renderHistory();renderLessonHistory();renderLessonNotes()}
 function applyPersonal(raw){if(!raw||!signedLearner)return;const data=decodeFirestore(raw);applyingRemote=true;db.learners[signedLearner]={progress:data.progress||{},corrections:data.corrections||[],chatHistory:data.chatHistory||[]};db.activeDay[signedLearner]=Number(data.activeDay||nextDayFor(signedLearner));localStorage.setItem(STORE,JSON.stringify(db));applyingRemote=false;renderAll()}
@@ -313,7 +335,7 @@ async function startCloudSession(user){
   $("assignmentTab").classList.toggle("hidden",signedRole!=="learner");
   document.querySelectorAll("[data-page]").forEach(b=>{
    const p=b.dataset.page;
-   b.classList.toggle("hidden",signedRole==="teacher"?p!=="teacher":signedRole==="learner"?p==="teacher":true);
+   b.classList.toggle("hidden",signedRole==="teacher"?!["teacher","lesson","notes"].includes(p):signedRole==="learner"?p==="teacher":true);
   });
   $("learner").disabled=true;
   if(signedRole==="learner"){$("learner").value=signedLearner;setCloudStatus("학습 기록 연결 중…")}
@@ -331,10 +353,7 @@ async function startCloudSession(user){
    sharedUnsub=sharedRef.onSnapshot(x=>{if(x.exists&&cloudReady)applyShared(x.data())},e=>{console.error(e);setCloudStatus("공통 자료 연결 오류")});
   } else {
    const sharedSnap=await sharedRef.get();
-   if(sharedSnap.exists){
-    const sharedData=decodeFirestore(sharedSnap.data());
-    if(Array.isArray(sharedData.curriculum)&&sharedData.curriculum.length)db.curriculum=sharedData.curriculum;
-   }
+   if(sharedSnap.exists)applyShared(sharedSnap.data());
    cloudReady=true;await renderTeacherDashboard();setCloudStatus("선생님 대시보드 연결 완료");
   }
  }catch(e){console.error(e);cloudReady=false;setCloudStatus("클라우드 연결 실패");$("authGate").style.display="flex";showAuthMessage("계정 역할 또는 Firestore 접근을 확인해 주세요. ("+e.message+")")}
@@ -447,7 +466,7 @@ async function saveTeacherLesson(publish){
  const ref=publish?cloud.collection("publishedLessons"):cloud.collection("lessonDrafts");
  await ref.add(data);
  $("teacherLessonFeedback").classList.remove("hidden");$("teacherLessonFeedback").textContent=publish?"학습자료를 게시했습니다.":"작성 중으로 저장했습니다.";
- if(publish){$("teacherLessonTitle").value="";$("teacherLessonBody").value=""}
+ if(publish){$("teacherLessonTitle").value="";$("teacherLessonBody").value="";await renderPublishedLessons()}
 }
 $("saveLessonDraft").onclick=()=>saveTeacherLesson(false).catch(e=>alert("저장 실패: "+e.message));
 $("publishLesson").onclick=()=>saveTeacherLesson(true).catch(e=>alert("게시 실패: "+e.message));
@@ -623,13 +642,30 @@ function renderLessonNotes(){
   </details>`).join("");
 }
 function renderLessonHistory(){
- const box=$("lessonHistory");if(!db.lessonPacks.length){box.textContent="아직 가져온 수업 자료가 없습니다.";return}
- box.innerHTML=db.lessonPacks.slice().reverse().map(x=>{
+ const box=$("lessonHistory");
+ if(!db.lessonPacks.length)box.textContent="아직 가져온 수업 자료가 없습니다.";
+ else box.innerHTML=db.lessonPacks.slice().reverse().map(x=>{
   const personal=(x.learnerNotes||{})[learner()]||[];
   const grammar=(x.grammarNotes||[]).map(n=>`<li>${escapeHtml(n)}</li>`).join("");
   const personalHtml=personal.length?`<div class="small" style="margin-top:7px"><b>${escapeHtml(learner())} 개인 피드백</b><ul>${personal.map(n=>`<li>${escapeHtml(n)}</li>`).join("")}</ul></div>`:"";
   return `<div class="example"><b>${escapeHtml(x.title||"주간 영어 수업")} · DAY ${x.startDay}–${x.endDay}</b><small>${escapeHtml(x.summary||"요약 없음")}</small>${grammar?`<div class="small" style="margin-top:7px"><b>핵심 문법</b><ul>${grammar}</ul></div>`:""}${personalHtml}</div>`;
  }).join("");
+ renderPublishedLessons();
+}
+async function renderPublishedLessons(){
+ const box=$("publishedLessonsList");if(!box||!auth.currentUser||!signedRole)return;
+ box.textContent="게시된 자료를 불러오는 중입니다.";
+ try{
+  const snap=await cloud.collection("publishedLessons").orderBy("updatedAt","desc").limit(30).get();
+  if(snap.empty){box.textContent="아직 게시된 학습자료가 없습니다.";return}
+  box.innerHTML="";
+  snap.forEach(doc=>{
+   const d=doc.data(),card=document.createElement("div");card.className="example";
+   const title=document.createElement("b");title.textContent=d.title||"학습자료";
+   const body=document.createElement("p");body.textContent=d.body||"";body.style.whiteSpace="pre-wrap";body.style.marginTop="8px";
+   card.appendChild(title);card.appendChild(body);box.appendChild(card);
+  });
+ }catch(e){console.error(e);box.textContent="게시 자료를 불러오지 못했습니다: "+e.message}
 }
 $("transcriptFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{$("transcriptText").value=await f.text()}catch(err){alert("텍스트 파일을 읽지 못했습니다.")}};
 $("clearTranscript").onclick=()=>{$("transcriptText").value="";$("transcriptFile").value=""};
