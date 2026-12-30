@@ -530,24 +530,37 @@ async function renderTeacherDashboard(){
   return;
  }
  await renderTeacherStats();
- const box=$("teacherSubmissionList");box.textContent="제출 문장을 불러오는 중입니다.";
+ const box=$("teacherSubmissionList");
+ box.textContent="제출 문장을 불러오는 중입니다.";
  try{
   const snap=await cloud.collection("submissions").orderBy("updatedAt","desc").limit(50).get();
-  if(snap.empty){box.textContent="아직 제출된 문장이 없습니다.";return}
+  const pendingDocs=snap.docs.filter(doc=>["submitted","resubmitted"].includes(doc.data().status));
+  if(!pendingDocs.length){
+   box.textContent=snap.empty?"아직 제출된 문장이 없습니다.":"현재 첨삭 대기 문장이 없습니다.";
+   return;
+  }
   box.innerHTML="";
-  snap.forEach(doc=>{
+  pendingDocs.forEach(doc=>{
    const d=doc.data(),card=document.createElement("div");card.className="example";
    const safe=x=>String(x||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
    card.innerHTML="<b>"+safe(d.learnerName||d.learnerUid)+" · "+safe(d.status)+"</b><p>"+safe(d.text)+"</p><label>수정 문장</label><textarea class='field corrected' rows='2'></textarea><label>수정 이유</label><textarea class='field reason' rows='2'></textarea><label>선생님 코멘트</label><textarea class='field comment' rows='2'></textarea><button class='btn sendFeedback'>첨삭 저장 및 전달</button>";
-   card.querySelector(".sendFeedback").onclick=async()=>{
+   const sendButton=card.querySelector(".sendFeedback");
+   sendButton.onclick=async()=>{
     const corrected=card.querySelector(".corrected").value.trim(),reason=card.querySelector(".reason").value.trim(),comment=card.querySelector(".comment").value.trim();
     if(!corrected||!reason){alert("수정 문장과 수정 이유를 입력해 주세요.");return}
-    const feedback={submissionId:doc.id,learnerUid:d.learnerUid,originalText:d.text,correctedText:corrected,reason,teacherComment:comment,teacherUid:auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
-    await cloud.collection("feedback").add(feedback);
-    await cloud.collection("submissions").doc(doc.id).update({status:"reviewed",updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-    await cloud.collection("submissionHistory").add({submissionId:doc.id,learnerUid:d.learnerUid,actorUid:auth.currentUser.uid,event:"feedback_created",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-    card.querySelector(".sendFeedback").textContent="전달 완료";
-    await renderTeacherStats();
+    sendButton.disabled=true;sendButton.textContent="전달 중…";
+    try{
+     const feedback={submissionId:doc.id,learnerUid:d.learnerUid,originalText:d.text,correctedText:corrected,reason,teacherComment:comment,teacherUid:auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+     await cloud.collection("feedback").add(feedback);
+     await cloud.collection("submissions").doc(doc.id).update({status:"reviewed",updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+     await cloud.collection("submissionHistory").add({submissionId:doc.id,learnerUid:d.learnerUid,actorUid:auth.currentUser.uid,event:"feedback_created",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+     card.remove();
+     if(!box.querySelector(".example"))box.textContent="현재 첨삭 대기 문장이 없습니다.";
+     await renderTeacherStats();
+    }catch(e){
+     console.error(e);sendButton.disabled=false;sendButton.textContent="첨삭 저장 및 전달";
+     alert("첨삭을 저장하거나 전달하지 못했습니다: "+e.message);
+    }
    };
    box.appendChild(card);
   });
