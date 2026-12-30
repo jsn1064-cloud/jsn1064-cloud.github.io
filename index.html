@@ -567,7 +567,8 @@ $("removeWeeklySample").onclick=()=>{
  saveDB();renderAll();
  box.textContent="예시 DAY "+samplePack.startDay+"–"+samplePack.endDay+"를 삭제하도록 저장했습니다. Firestore 동기화가 완료되면 학습자 화면에서도 사라집니다.";
 };
-$("publishWeeklyPack").onclick=publishTeacherWeeklyPack;\n$("teacherJsonToggle").onclick=()=>{$("teacherJsonAdvanced").classList.toggle("hidden");};
+$("publishWeeklyPack").onclick=publishTeacherWeeklyPack;
+$("teacherJsonToggle").onclick=()=>{$("teacherJsonAdvanced").classList.toggle("hidden");};
 $("teacherWeeklyTemplate").onclick=()=>{
  const sample={title:"주간 영어 수업",summary:"이번 주 수업 요약",grammarNotes:["핵심 문법 설명"],reviewDays:[],patterns:Array.from({length:5},(_,i)=>({pattern:"Pattern "+(i+1),meaning:"한국어 뜻",hint:"첫 문제용 힌트",examples:[{en:"Example sentence one.",ko:"예문 1의 뜻"},{en:"Example sentence two.",ko:"예문 2의 뜻"},{en:"Example sentence three.",ko:"예문 3의 뜻"}],notes:["사용 메모"],practice:["연습 질문 1","연습 질문 2"]})),learnerNotes:{CALEB:[],ESTHER:[]}};
  $("teacherWeeklyJson").value=JSON.stringify(sample,null,2);
